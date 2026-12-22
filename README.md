@@ -48,14 +48,17 @@ docker compose up --build
 - Services: `app` (FastAPI), `worker` (Celery), `db` (PostgreSQL), `cache` (Redis).
 - The InsightFace `buffalo_l` model folder is mounted from `./buffalo_l`.
 
-Database migrations (for an existing database):
+Database migrations:
 
 ```bash
-pip install alembic
-alembic upgrade head
+docker compose run --rm --no-deps app alembic upgrade head
 ```
 
-Run this on your computer, with `POSTGRES_HOST` and `POSTGRES_PORT` pointing at the database. Alembic is not installed in the Docker image yet. A new, empty database needs no migration: the app creates the tables when it starts.
+- Back up first: `docker exec fastapi_postgres sh -c 'pg_dump -Fc -U "$POSTGRES_USER" "$POSTGRES_DB"' > backup.dump`
+- A new, empty database: start the app once, which creates the tables, then run `alembic stamp head` in the same way.
+- Alembic is in the image from this version on, so rebuild the base image first if yours is older.
+
+PostgreSQL and Redis are published on this computer only: `localhost:5434` and `localhost:6379`.
 
 ## Tests
 
@@ -89,7 +92,7 @@ All routes are under `/api/v1`. The running app lists every route with its body 
 ## Security notes
 
 - Passwords are hashed with bcrypt, OTPs are stored hashed in Redis with a TTL, and refresh tokens are stored as SHA-256 hashes.
-- Users can only change their own account. Only members can view an event. Only the organizer can edit or delete it.
+- Users can only change their own account, and see only the username of others. Only members can view an event. Only the organizer can edit or delete it.
 - Login, forgot-password, resend-OTP and reset-password give the same answer for unknown and known emails.
 - The refresh cookie is `httpOnly`, `SameSite=strict` and `Secure` (configurable with `COOKIE_SECURE`).
 - Uploaded files never keep the client's filename.

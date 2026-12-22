@@ -63,7 +63,8 @@ services:
       POSTGRES_DB: ${POSTGRES_DB}   
       POSTGRES_PORT: ${POSTGRES_PORT}  # Fixed here
     ports:
-      - "${POSTGRES_PORT}:5432"  
+      # this computer only (pgAdmin: localhost:5434); the app reaches it as db:5432 inside Docker
+      - "127.0.0.1:5434:5432"
     volumes:
       - postgres_data:/var/lib/postgresql/data
     deploy:
@@ -107,7 +108,7 @@ services:
     image: redis:8.10.1-alpine
     container_name: fastapi_redis
     ports:
-    - "${REDIS_PORT}:6379"
+    - "127.0.0.1:${REDIS_PORT}:6379"   # this computer only
     environment:
       REDIS_PASSWORD: ${REDIS_PASSWORD}
     volumes:

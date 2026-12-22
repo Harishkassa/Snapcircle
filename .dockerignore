@@ -10,10 +10,9 @@ scalable-fastapi-backend-venv/
 /logs
 /Group_Photo
 /captured_faces
-/alembic
+src.zip
 /.vscode
 pytest.ini
-alembic.ini
 .coverage
 test_*.py
 /src/tests
