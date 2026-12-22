@@ -4,6 +4,7 @@ services:
     build:
       context: .
       dockerfile: Docker/Dockerfile.api
+    restart: on-failure:3
     env_file:
       - .env
     volumes:
@@ -35,6 +36,9 @@ services:
     build:
       context: .
       dockerfile: Docker/Dockerfile.worker
+    # one process: each Celery process loads its own copy of the face models (about 1 GB)
+    command: ["celery", "-A", "src.services.v1.email_service:celery_app", "worker", "--loglevel=info", "--concurrency=1"]
+    restart: on-failure:3
     env_file:
       - .env
     volumes:

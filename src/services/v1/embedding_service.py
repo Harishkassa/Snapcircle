@@ -1,7 +1,8 @@
 from src.services.v1 import *
 
 # Loads the InsightFace face-embedding model (buffalo_l) once at module import time
-_face_app = FaceAnalysis(name="buffalo_l")
+# Only the two parts an embedding needs; the landmark and gender/age models were loaded but never used
+_face_app = FaceAnalysis(name="buffalo_l", allowed_modules=["detection", "recognition"])
 _face_app.prepare(ctx_id=-1)  # ctx_id=-1 forces CPU inference (no GPU)
 
 logger = logging.getLogger(__name__)

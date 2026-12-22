@@ -49,6 +49,16 @@ async def _run_single(user_id, photo_path, event_id):
             raise
 
         
+# async_to_sync gives every task its own event loop, but pooled asyncpg connections belong to the loop
+# that opened them. Closing the pool before the loop ends gives the next task fresh connections; without
+# this, every photo after the first failed once with "Event loop is closed" and needed a retry.
+async def _run_single_and_close_pool(user_id, photo_path, event_id):
+    try:
+        return await _run_single(user_id, photo_path, event_id)
+    finally:
+        await db_module.engine.dispose()
+
+
 # Celery task wrapper: retries automatically on failure (max 3x, exponential backoff),
 # rate-limited to 15/min to avoid overwhelming the face-detection model
 @celery_app.task(
@@ -60,7 +70,7 @@ async def _run_single(user_id, photo_path, event_id):
 )
 def single_photo_embedding_task(user_id, photo_path, event_id):
     # Runs the async service method inside Celery's synchronous worker environment
-    return async_to_sync(_run_single)(user_id, photo_path, event_id)
+    return async_to_sync(_run_single_and_close_pool)(user_id, photo_path, event_id)
 
 def dispatch_batch_photo_tasks(user_id, saved_paths: list[str], event_id):
     """
