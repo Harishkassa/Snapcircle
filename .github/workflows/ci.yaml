@@ -7,7 +7,7 @@ on:
 
 jobs:
   test:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04   # the last version the tests passed on; ubuntu-latest is now 26.04
     services:
       postgres:
         image: postgres:17-alpine
@@ -78,6 +78,10 @@ jobs:
       - name: Install dependencies
         run: poetry install --no-interaction --no-root
 
+      # pytest can hide the message if a native library crashes on import; this step shows it
+      - name: Check that the app imports
+        run: poetry run python -X faulthandler -c "import src.main"
+
       - name: Run unit tests
         run: poetry run pytest src/tests/unit --cov=src --cov-report=term-missing
 
@@ -87,7 +91,7 @@ jobs:
   build-and-push:
     needs: test
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'   # images only from main
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04   # the last version the tests passed on; ubuntu-latest is now 26.04
     steps:
       - uses: actions/checkout@v4
 
