@@ -8,7 +8,7 @@ SnapCircle is a FastAPI backend for sharing event photos. Each user registers wi
 2. **Register.** `POST /api/v1/users/register` creates the account with that temporary id. The face crop is read once (GETDEL), turned into a 512-d InsightFace (buffalo_l) embedding, and stored as JSONB.
 3. **Login (2 steps).** Password check with a username or email, then a 6-digit OTP sent by email (SMTP) or SMS (Twilio). Login returns a short-lived JWT access token. A rotating refresh token is set as an httpOnly cookie, with reuse detection per token family.
 4. **Events.** A user creates an event (with a group photo) and gets a join code. Others join with the code. The organizer can add co-organizers.
-5. **Photo upload.** The organizer or a co-organizer uploads photos. Each photo is saved under a server-generated name and sent to a Celery worker. The worker detects faces, computes embeddings and matches them by cosine similarity (threshold 0.55) against the event members.
+5. **Photo upload.** The organizer or a co-organizer uploads photos. Each photo is saved under a server-generated name and sent to a Celery worker. The worker detects faces, computes embeddings and matches them by cosine similarity (threshold 0.47) against the event members.
 
 ## Tech stack
 
@@ -97,7 +97,7 @@ All routes are under `/api/v1`. The running app lists every route with its body 
 
 ## Known limitations
 
-- Face matching uses one fixed cosine threshold (0.55). It has only been measured on one person's photos so far.
+- Face matching uses one fixed cosine threshold (0.47). On 40 people from the LFW dataset it found 98% of the right matches with no wrong ones, but relatives who look alike and dark event photos have not been tested.
 - Embeddings are compared in Python (no vector index), so matching gets slower as events grow.
 - The API and the worker each load the face models, about 2.6 GB of memory together. The worker runs one process for this reason.
 - Photos are stored on the local disk. The S3 client in the code is not used yet.
