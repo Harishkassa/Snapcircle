@@ -48,7 +48,9 @@ class EventParticipantReadRepository:
     @handle_db_errors("get_co_organizer_of_event_by_id")  
     async def get_co_organizer_of_event_by_id(self, event_id : UUID): 
             
-        stmt = select(EventOrganizer.user_id).where(EventOrganizer.event_id == event_id)
+        stmt = (select(EventOrganizer.user_id)
+                .where(EventOrganizer.event_id == event_id)
+                .order_by(EventOrganizer.created_at))   # oldest co-organizer first
         event_organizers = list((await self.db.scalars(stmt)).all())
 
         if not event_organizers:
@@ -102,9 +104,10 @@ class EventParticipantReadRepository:
             
         joined_events = list((await self.db.scalars(stmt)).all())
         if not joined_events:
-            logger.warning(f"No joined events found for user {user_id}")
-            raise JoinedNotFoundException()
-            
+            # An empty list is a valid result for a list endpoint (200 []), not a 404
+            logger.info(f"No joined events found for user {user_id}")
+            return joined_events
+
         logger.info("Joined Events featched sucessfully")
         return joined_events
     

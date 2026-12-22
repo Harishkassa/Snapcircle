@@ -42,7 +42,7 @@ async def face_capture_ws(websocket: WebSocket):
         while True:
             # ---- 1. Receive frame ----
             try:
-                data = await websocket.receive_json()
+                data = await websocket.receive_json()   
             except ValueError:
                 await websocket.send_json(build_feedback("error", message="Invalid JSON"))
                 continue

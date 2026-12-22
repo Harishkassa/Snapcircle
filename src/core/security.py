@@ -2,7 +2,7 @@ from src.core import *
 
 # internal imports
 from src.exception import (PasswordHashingException,
-                           UserUnauthorizedException,
+                           UserNotAuthenticated,
                            PasswordVerificationException,
                            OTPHashingException,
                            OTPVerificationException,
@@ -78,7 +78,7 @@ class JWTManager:
             return payload
         except jwt.ExpiredSignatureError:
             logger.warning("Token expired")
-            raise UserUnauthorizedException("Token has expired, please login again")
+            raise UserNotAuthenticated("Token has expired, please login again")  # 401: re-authenticate
 
         except jwt.InvalidTokenError as e:
             logger.warning(f"Invalid token attempt: {e}", exc_info=True)

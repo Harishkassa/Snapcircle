@@ -76,13 +76,18 @@ async def get_matched_photos(
     
     if current_user.role_name != "User":
         raise HTTPException(status_code=403, detail="Forbidden")
-    
+
+    # Users can only see the photos their own face was matched in
+    if current_user.user_id != user_id:
+        raise HTTPException(status_code=403, detail="You can only view your own matched photos")
+
     detected_faces = await service.get_matched_photos_for_user(user_id)
     # Reshape ORM objects into a lightweight response payload
     return [
         {
             "event_photo_id": df.event_photo_id,
             "photo_url": df.event_photos.photo_url,
+            "download_url": f"/api/v1/events/{df.event_photos.event_id}/photos/{df.event_photo_id}",
             "detected_face_id": df.detected_face_id,
         }
         for df in detected_faces
@@ -121,7 +126,11 @@ async def update_user(
     
     if current_user.role_name != "User":
         raise HTTPException(status_code=403, detail="Forbidden")
-    
+
+    # Users can only update their own account
+    if current_user.user_id != user_id:
+        raise HTTPException(status_code=403, detail="You can only update your own account")
+
     await service.update_user(user_id, user_update.new_username)
 
     return {"message" : f"User {current_user.user_id} is updated"}
@@ -140,7 +149,11 @@ async def delete_user(
     
     if current_user.role_name != "User":
         raise HTTPException(status_code=403, detail="Forbidden")
-    
+
+    # Users can only delete their own account
+    if current_user.user_id != user_id:
+        raise HTTPException(status_code=403, detail="You can only delete your own account")
+
     await service.delete_user(user_id=user_id)
 
     return {"message" : f"User {current_user.user_id} is deleted"}

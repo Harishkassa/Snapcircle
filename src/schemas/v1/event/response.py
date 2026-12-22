@@ -31,7 +31,7 @@ class EventPhotosResponse(EventPhotosBase):
 
 # Joined Events Response Schema
 class JoinedEventsResponse(BaseModel):
-    organizer_id: UUID
+    organizer_id: Optional[UUID] = None  # NULL after the organizer steps down
     event_name: str
     code : str
 

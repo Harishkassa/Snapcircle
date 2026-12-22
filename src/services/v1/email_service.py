@@ -11,8 +11,8 @@ logger = logging.getLogger(__name__)
 # Celery app configured to use Redis as both message broker and result backend
 celery_app = Celery(
     "tasks",
-    broker=f"redis://:{settings.REDIS_PASSWORD}@cache:6379/0",
-    backend=f"redis://:{settings.REDIS_PASSWORD}@cache:6379/0",
+    broker=f"redis://:{settings.REDIS_PASSWORD}@{settings.REDIS_HOST}:{settings.REDIS_PORT}/0",
+    backend=f"redis://:{settings.REDIS_PASSWORD}@{settings.REDIS_HOST}:{settings.REDIS_PORT}/0",
     include=["src.services.v1.multiple_face_embed_service"]
 )
 

@@ -82,7 +82,14 @@ async def get_all_participants(
     ):
     if current_user.role_name != "User":
         raise HTTPException(status_code=403, detail="Forbidden")
-    
+
+    # Load first so a missing event returns 404 (EventNotFoundException) before the membership check
+    await service.get_event_by_id(event_id=event_id)
+
+    # Only members of the event can see who else is in it
+    if not await service.is_event_member(event_id=event_id, user_id=current_user.user_id):
+        raise HTTPException(status_code=403, detail="Only event members can view participants")
+
     return await service.get_all_participants(event_id=event_id, skip=skip, limit=limit)
 
 # Removes a participant from an event; allowed for the organizer or a co-organizer

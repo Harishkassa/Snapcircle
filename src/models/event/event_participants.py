@@ -1,4 +1,5 @@
 from src.models import *
+from sqlalchemy import UniqueConstraint
 
 # internal imports
 from src.db import Base
@@ -15,6 +16,11 @@ class EventParticipant(Base):
 
     # Timestamp
     joined_at: Mapped[datetime] = mapped_column(server_default=func.now(), nullable=False)
+
+    # One row per (user, event): stops duplicate joins even when two join requests race
+    __table_args__ = (
+        UniqueConstraint("user_id", "event_id", name="uq_event_participant_user_event"),
+    )
 
     # Relationships
     user: Mapped["UserRegister"] = relationship("UserRegister", back_populates="event_participants")

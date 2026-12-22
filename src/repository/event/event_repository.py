@@ -1,4 +1,5 @@
 from src.repository.event import *
+from sqlalchemy import update, func
 
 # internal imports
 from src.models import (
@@ -134,6 +135,17 @@ class EventRepository:
         await self.db.flush()
         logger.info(f"Successfully deleted Event {event.event_id}")
             
+    # Adds `delta` (+1 join / -1 leave) to events.total_members in one atomic UPDATE.
+    # GREATEST(..., 1) keeps the CHECK (total_members >= 1) safe for older rows whose count was never updated.
+    @handle_db_errors("update_member_count")
+    async def update_member_count(self, event_id: UUID, delta: int) -> None:
+        await self.db.execute(
+            update(Event)
+            .where(Event.event_id == event_id)
+            .values(total_members=func.greatest(Event.total_members + delta, 1))
+            .execution_options(synchronize_session=False)
+        )
+
     @handle_db_errors("insert_event_photo")
     async def insert_event_photo(self, event_id, user_id, photo_url, photo_type):
 
@@ -147,6 +159,11 @@ class EventRepository:
         await self.db.flush()
         await self.db.refresh(new_event_photo)
 
+        # Keep events.total_media in step with the photos table (atomic, safe under parallel workers)
+        await self.db.execute(
+            update(Event).where(Event.event_id == event_id).values(total_media=Event.total_media + 1)
+        )
+
         logger.info("Event photos added into table succesfully")
         return new_event_photo
     
@@ -158,6 +175,21 @@ class EventRepository:
 
         logger.info("Event photos fetched by event id succesfully")
         return event_photos
+
+    @handle_db_errors("get_event_photo")
+    async def get_event_photo(self, event_id: UUID, event_photo_id: UUID) -> Optional[EventPhoto]:
+
+        stmt = select(EventPhoto).where(EventPhoto.event_photo_id == event_photo_id, EventPhoto.event_id == event_id)
+        return (await self.db.scalars(stmt)).first()
+
+    # True if one of the faces found in this photo was matched to the user
+    @handle_db_errors("is_user_in_photo")
+    async def is_user_in_photo(self, event_photo_id: UUID, user_id: UUID) -> bool:
+
+        stmt = (select(DetectedFace.detected_face_id)
+                .where(DetectedFace.event_photo_id == event_photo_id, DetectedFace.matched_user_id == user_id)
+                .limit(1))
+        return (await self.db.scalars(stmt)).first() is not None
 
     @handle_db_errors("insert_detected_face")
     async def insert_detected_face(self, event_photo_id, embedding, matched_user_id):

@@ -23,6 +23,7 @@ from src.exception.auth_exception import (
     OTPExpiredException,
     OTPHashingException,
     OTPVerificationException,
+    InvalidOTPException,
     PasswordHashingException,
     PasswordVerificationException,
     FailedOtpGeneration,
@@ -37,6 +38,7 @@ from src.exception.auth_exception import (
 
 
 from src.exception.event_exception import(EventNotFoundException,
+                                          EventPhotoNotFoundException,
                                           JoinedNotFoundException,
                                           FailedEventCodeGeneration,
                                           UnabletoRemovememberException)

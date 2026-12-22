@@ -4,13 +4,15 @@ from unittest.mock import MagicMock
 import pytest
 import logging
 from sqlalchemy.exc import IntegrityError
+from fastapi import HTTPException
 from uuid6 import uuid7
 from src.exception import (
     EventNotFoundException, 
     UserAlreadyExistsException, 
     UserNotFoundException, 
     UserNotFoundException, 
-    UnabletoRemovememberException
+    UnabletoRemovememberException,
+    UserUnauthorizedException
 )
 from src.schemas.v1 import EventCreate, UserCreate
 from src.schemas.v1.event.update import EventUpdate
@@ -354,10 +356,17 @@ async def test_remove_co_organizer_fails_if_target_not_a_co_organizer(
 
 
 async def test_remove_organizer_by_self_success(
-    fake_event_service, create_test_event, fake_db_session
+    fake_event_service, create_test_event, create_test_user_2, fake_db_session
 ):
-    
+
     event = create_test_event
+    co_organizer = create_test_user_2
+
+    # Step down sirf tab allowed hai jab event ko lene wala co-organizer ho
+    await fake_event_service.join_event(user_id=co_organizer.user_id, code=event.code)
+    await fake_db_session.commit()
+    await fake_event_service.add_co_organizer(user_id=co_organizer.user_id, event_id=event.event_id)
+    await fake_db_session.commit()
 
     await fake_event_service.remove_organizer_by_self(
         user_id=event.organizer_id,
@@ -365,9 +374,28 @@ async def test_remove_organizer_by_self_success(
     )
     await fake_db_session.commit()
 
-    # Verify organizer_id NULL ho gaya
+    # Verify co-organizer naya organizer ban gaya (event kabhi bina owner ke nahi rehta)
     updated_event = await fake_event_service.event_repo.get_event_by_id(event_id=event.event_id)
-    assert updated_event.organizer_id is None
+    assert updated_event.organizer_id == co_organizer.user_id
+    assert await fake_event_service.ep_read_repo.get_event_co_organizer(
+        event_id=event.event_id, user_id=co_organizer.user_id
+    ) is None
+
+
+async def test_remove_organizer_by_self_refused_without_co_organizer(
+    fake_event_service, create_test_event
+):
+    event = create_test_event
+
+    with pytest.raises(HTTPException) as exc:
+        await fake_event_service.remove_organizer_by_self(
+            user_id=event.organizer_id,
+            event_id=event.event_id
+        )
+
+    assert exc.value.status_code == 409
+    updated_event = await fake_event_service.event_repo.get_event_by_id(event_id=event.event_id)
+    assert updated_event.organizer_id == event.organizer_id
 
 
 async def test_remove_organizer_fails_if_user_not_event_member(
@@ -379,7 +407,7 @@ async def test_remove_organizer_fails_if_user_not_event_member(
     # Raised directly in event_service.remove_organizer_by_self (service layer) -> no rollback expected.
     rollback_spy = mocker.spy(fake_db_session, "rollback")
 
-    with pytest.raises(UserNotFoundException):
+    with pytest.raises(UserUnauthorizedException):
         await fake_event_service.remove_organizer_by_self(
             user_id=random_user.user_id,
             event_id=event.event_id
@@ -401,7 +429,7 @@ async def test_remove_organizer_fails_if_member_but_not_organizer(
     # Raised directly in event_service.remove_organizer_by_self (service layer) -> no rollback expected.
     rollback_spy = mocker.spy(fake_db_session, "rollback")
 
-    with pytest.raises(UserNotFoundException):
+    with pytest.raises(UserUnauthorizedException):
         await fake_event_service.remove_organizer_by_self(
             user_id=participant.user_id,
             event_id=event.event_id
