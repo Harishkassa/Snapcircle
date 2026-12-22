@@ -17,7 +17,7 @@ from src.utils.file_validator import filevalidator
 from src.utils.generate_event_code import GenerateEventCode
 from src.utils.similarity import find_best_match
 from src.utils.generate_otp import GenerateOtp 
-from src.utils.rate_limiter import limiter
+from src.utils.rate_limiter import limiter, get_client_ip, WebSocketLimiter
 from src.utils.hydra_initialization import  (
     MIN_FACE_RATIO, 
     MIN_CONFIDENCE, 
@@ -26,4 +26,5 @@ from src.utils.hydra_initialization import  (
     MAX_DETECTION_DIM, 
     SAVE_DIR,
     FACE_TTL_SECONDS,
-    MATCH_THRESHOLD)
+    MATCH_THRESHOLD,
+    SOCKET_LIMITS)

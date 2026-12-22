@@ -93,6 +93,7 @@ All routes are under `/api/v1`. The running app lists every route with its body 
 - Login, forgot-password, resend-OTP and reset-password give the same answer for unknown and known emails.
 - The refresh cookie is `httpOnly`, `SameSite=strict` and `Secure` (configurable with `COOKIE_SECURE`).
 - Uploaded files never keep the client's filename.
+- Login, OTP, upload, join and token routes are rate limited per IP, and the face-capture WebSocket limits connections, frame size and time. The IP is the real connection's; `X-Forwarded-For` is ignored. Behind a reverse proxy, start uvicorn with `--proxy-headers --forwarded-allow-ips=<proxy ip>`, or every user will share one limit.
 
 ## Known limitations
 

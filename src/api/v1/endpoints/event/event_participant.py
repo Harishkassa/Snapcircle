@@ -3,6 +3,7 @@ from src.api.v1.router import router
 
 # internal imports
 from src.init import get_event_service
+from src.utils import limiter
 from src.services.v1 import EventService, get_current_user
 from src.models import UserRegister, Event
 from src.schemas.v1 import EventJoin, JoinedEventsResponse, EventParticipantResponse
@@ -14,8 +15,10 @@ router = APIRouter()
 @router.post("/join",
             response_description="Join an Event using Code",
             response_class=JSONResponse)
+@limiter.limit("10/minute")
 
 async def join_event(
+    request: Request,
     join_data: EventJoin = Body(...),
     current_user: UserRegister = Depends(get_current_user),
     service: EventService = Depends(get_event_service)

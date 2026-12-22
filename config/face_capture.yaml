@@ -8,3 +8,11 @@ face_params:
     SAVE_DIR : "captured_faces"
     FACE_TTL_SECONDS : 300
     MATCH_THRESHOLD : 0.55
+
+# limits of the face-capture WebSocket, which has no login because it runs before registration
+socket_limits:
+    MAX_OPEN_PER_IP : 3            # connections one IP may keep open at once
+    NEW_PER_IP : "10/minute"       # new connections per IP
+    MAX_FRAME_CHARS : 2000000      # one message, about 1.5 MB of JPEG
+    IDLE_SECONDS : 30              # closed when no frame arrives for this long
+    MAX_SESSION_SECONDS : 180      # whole capture, including the first slow model load

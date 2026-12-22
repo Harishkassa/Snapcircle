@@ -34,7 +34,9 @@ async def register_user(
 
 # Updates the profile photo of the currently authenticated user
 @router.put("/profile-photo")
+@limiter.limit("5/minute")
 async def update_profile_photo(
+    request: Request,
     update_user_data: UpdateProfilePhoto = Body(...),
     current_user: UserRegister = Depends(get_current_user),
     service: UserService = Depends(get_user_service)):

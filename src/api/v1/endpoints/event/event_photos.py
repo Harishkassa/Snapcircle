@@ -8,6 +8,7 @@ from src.models import UserRegister
 from src.utils.file_validator import photos_file_validator
 from src.services.v1 import get_current_user, EventService
 from src.init import get_event_service
+from src.utils import limiter
 
 router = APIRouter()
 
@@ -16,8 +17,10 @@ router = APIRouter()
 @router.post("/{event_id}/photos",
             response_description="Upload Event Photos by event_id",
             response_class=JSONResponse)
+@limiter.limit("10/minute")
 
 async def upload_multi_event_photos(
+    request: Request,
     event_id: UUID = Path(..., description="Event's ID"),
     uploaded_event_photos: List[UploadFile] = Depends(photos_file_validator),
     current_user: UserRegister = Depends(get_current_user),

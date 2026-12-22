@@ -54,8 +54,10 @@ async def login_mobile_otp(
 @router.post("/auth/resend-otp/email",
              response_description="Resend Otp via email",
              response_class=JSONResponse)
+@limiter.limit("5/minute")
 
 async def resend_otp_email(
+    request : Request,
     resend_otp_data : ResendOtpTemp = Body(...),
     service : UserService = Depends(get_user_service)
 ):
@@ -68,8 +70,10 @@ async def resend_otp_email(
 @router.post("/auth/resend-otp/mobile",
              response_description="Resend Otp via mobile",
              response_class=JSONResponse)
+@limiter.limit("5/minute")
 
 async def resend_otp_mobile(
+    request : Request,
     resend_otp_data : ResendOtpTemp = Body(...),
     service: UserService = Depends(get_user_service)):
     await service.resend_otp_mobile(email_id=resend_otp_data.email_id)
@@ -105,8 +109,10 @@ async def verify_otp(
 @router.post("/auth/refresh",
             response_description="Verify Otp",
             response_model=LoginResponse)
-        
+@limiter.limit("20/minute")
+
 async def refresh(
+    request: Request,
     response: Response,
     credentials : Optional[HTTPAuthorizationCredentials] = Depends(http_bearer),
     refresh_token: Optional[str] = Cookie(default=None, alias=settings.REFRESH_COOKIE_NAME),
