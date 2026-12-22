@@ -2,7 +2,8 @@ name: CI/CD Pipeline
 
 on:
   push:
-    branches: [main]
+    branches: [main, dev]
+  pull_request:
 
 jobs:
   test:
@@ -85,6 +86,7 @@ jobs:
 
   build-and-push:
     needs: test
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'   # images only from main
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
