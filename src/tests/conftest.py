@@ -10,8 +10,11 @@ from sqlalchemy.ext.asyncio import create_async_engine, AsyncSession, async_sess
 from unittest.mock import AsyncMock, patch, MagicMock
 from fastapi.testclient import TestClient 
 from PIL import Image
+from limits.storage import MemoryStorage
+from limits.strategies import FixedWindowRateLimiter
 
 from src.main import app
+from src.utils import limiter
 from src.db import redisconnection
 from src.core.config import settings
 from src.repository.user import UserRepository
@@ -122,7 +125,15 @@ async def mock_retinaface_detect():
         yield mock_detect
 
 @pytest.fixture
-def test_client():
+def memory_limiter(monkeypatch):
+    """Rate limits counted in memory, starting from zero for each test, instead of in Redis."""
+    storage = MemoryStorage()
+    monkeypatch.setattr(limiter, "_storage", storage)
+    monkeypatch.setattr(limiter, "_limiter", FixedWindowRateLimiter(storage))
+    return limiter
+
+@pytest.fixture
+def test_client(memory_limiter):
     return TestClient(app=app)
 
 @pytest_asyncio.fixture

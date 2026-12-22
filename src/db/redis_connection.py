@@ -7,8 +7,9 @@ from src.exception import (
     OTPExpiredException, 
     OTPRateLimitException,
     OTPVerificationException,
+    InvalidOTPException,
     CustomBaseException
-) 
+)
 from src.core import settings, OtpManager
 
 
@@ -41,6 +42,14 @@ class RedisConnection:
             logger.critical("Redis connection failed.", exc_info=True)
             raise RedisConnectionException()
 
+    async def disconnect(self):
+        """Close the client and its pool. Safe to call when never connected."""
+        if self.redis_client is None:
+            return
+        await self.redis_client.aclose(close_connection_pool=True)
+        self.redis_client = None
+        logger.info("Redis connection closed")
+
     async def store_otp(self, email_id : str, otp : str, channel : str = "email"):
         try:
             hashed_otp = OtpManager.hash_otp(otp)
@@ -54,8 +63,9 @@ class RedisConnection:
                                                
     async def otp_verification_by_email(self, email: str, otp: str):
         try:
-            if len(otp) != 6:
-                raise ValueError("Otp should be not more than 6")
+            # Missing or wrong-length OTP is a client error (400), not a Redis failure
+            if not otp or len(otp) != 6:
+                raise InvalidOTPException("OTP must be exactly 6 digits")
 
             channel = None
             hashed_otp = await self.redis_client.get(f"otp:mobile:{email}")
@@ -72,7 +82,7 @@ class RedisConnection:
             
             is_valid = OtpManager.verify_otp(otp, hashed_otp)
             if not is_valid:
-                raise OTPVerificationException("Invalid OTP provided")
+                raise InvalidOTPException("Invalid OTP provided")
             
             # Delete only the channel key that actually matched
             await self.redis_client.delete(f"otp:{channel}:{email}")

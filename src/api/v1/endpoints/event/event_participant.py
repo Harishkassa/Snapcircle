@@ -3,6 +3,7 @@ from src.api.v1.router import router
 
 # internal imports
 from src.init import get_event_service
+from src.utils import limiter
 from src.services.v1 import EventService, get_current_user
 from src.models import UserRegister, Event
 from src.schemas.v1 import EventJoin, JoinedEventsResponse, EventParticipantResponse
@@ -14,8 +15,10 @@ router = APIRouter()
 @router.post("/join",
             response_description="Join an Event using Code",
             response_class=JSONResponse)
+@limiter.limit("10/minute")
 
 async def join_event(
+    request: Request,
     join_data: EventJoin = Body(...),
     current_user: UserRegister = Depends(get_current_user),
     service: EventService = Depends(get_event_service)
@@ -82,7 +85,14 @@ async def get_all_participants(
     ):
     if current_user.role_name != "User":
         raise HTTPException(status_code=403, detail="Forbidden")
-    
+
+    # Load first so a missing event returns 404 (EventNotFoundException) before the membership check
+    await service.get_event_by_id(event_id=event_id)
+
+    # Only members of the event can see who else is in it
+    if not await service.is_event_member(event_id=event_id, user_id=current_user.user_id):
+        raise HTTPException(status_code=403, detail="Only event members can view participants")
+
     return await service.get_all_participants(event_id=event_id, skip=skip, limit=limit)
 
 # Removes a participant from an event; allowed for the organizer or a co-organizer

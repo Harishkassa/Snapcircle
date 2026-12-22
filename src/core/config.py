@@ -77,6 +77,7 @@ class Settings(BaseSettings):
     
     REFRESH_TOKEN_EXPIRE_DAYS : int = 7
     REFRESH_COOKIE_NAME : str = "refresh_token"
+    COOKIE_SECURE : bool = True   # refresh cookie sent over HTTPS only; set COOKIE_SECURE=false for plain-http dev on a non-localhost host
 
     LOG_LEVEL : str = "DEBUG" 
     

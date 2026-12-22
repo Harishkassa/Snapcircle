@@ -1,5 +1,6 @@
 from typing import Annotated
 from fastapi import File
+from fastapi.responses import FileResponse
 from src.api.v1.endpoints.event import *
 from src.api.v1.router import router
 
@@ -7,6 +8,7 @@ from src.models import UserRegister
 from src.utils.file_validator import photos_file_validator
 from src.services.v1 import get_current_user, EventService
 from src.init import get_event_service
+from src.utils import limiter
 
 router = APIRouter()
 
@@ -15,8 +17,10 @@ router = APIRouter()
 @router.post("/{event_id}/photos",
             response_description="Upload Event Photos by event_id",
             response_class=JSONResponse)
+@limiter.limit("10/minute")
 
 async def upload_multi_event_photos(
+    request: Request,
     event_id: UUID = Path(..., description="Event's ID"),
     uploaded_event_photos: List[UploadFile] = Depends(photos_file_validator),
     current_user: UserRegister = Depends(get_current_user),
@@ -27,3 +31,21 @@ async def upload_multi_event_photos(
         raise HTTPException(status_code=403, detail="Forbidden")
     
     return await service.upload_multi_event_photos(current_user.user_id, uploaded_event_photos, event_id)
+
+
+# Downloads one event photo; who may see it is decided in the service layer
+@router.get("/{event_id}/photos/{event_photo_id}",
+            response_description="Returns the photo file",
+            response_class=FileResponse)
+
+async def download_event_photo(
+    event_id: UUID = Path(..., description="Event's ID"),
+    event_photo_id: UUID = Path(..., description="Event photo's ID"),
+    current_user: UserRegister = Depends(get_current_user),
+    service: EventService = Depends(get_event_service)
+):
+    if current_user.role_name != "User":
+        raise HTTPException(status_code=403, detail="Forbidden")
+
+    file_path = await service.get_photo_file(event_id=event_id, event_photo_id=event_photo_id, user_id=current_user.user_id)
+    return FileResponse(file_path, headers={"Cache-Control": "private, no-store"})

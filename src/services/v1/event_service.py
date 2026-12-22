@@ -8,10 +8,12 @@ from src.repository.event import (EventRepository,
 from src.exception import (
     DatabaseConnectionException, 
     EventNotFoundException,
+    EventPhotoNotFoundException,
     UserNotFoundException,
     UserAlreadyExistsException,
     CustomBaseException,
-    UnabletoRemovememberException
+    UnabletoRemovememberException,
+    UserUnauthorizedException
 )
 from src.models import (
     Event, 
@@ -24,6 +26,19 @@ from src.services.v1.face_service import crop_face
 from src.services.v1.multiple_face_embed_service import dispatch_batch_photo_tasks
 
 logger = logging.getLogger(__name__)
+
+# Uploaded files are saved under server-generated names only. The client's filename is never used
+# in a path, which prevents path traversal (e.g. "../../x.jpg") and odd extensions (e.g. ".exe").
+ALBUM_DIR = "static/albums"
+_IMAGE_EXTENSIONS = {"image/jpeg": ".jpg", "image/png": ".png"}
+
+def _image_extension(content_type: Optional[str], data: bytes = b"") -> str:
+    """Pick the extension from the real image bytes if available, else from the validated content type."""
+    if data.startswith(b"\x89PNG\r\n\x1a\n"):
+        return ".png"
+    if data.startswith(b"\xff\xd8\xff"):
+        return ".jpg"
+    return _IMAGE_EXTENSIONS.get(content_type, ".jpg")
 
 class EventService:
 
@@ -66,8 +81,7 @@ class EventService:
                 raise DatabaseConnectionException("Could not generate a unique event code")
 
             # Save the uploaded group photo to disk, named after the event's unique code
-            _, ext = os.path.splitext(uploaded_group_photo.filename)
-            unique_filename = f"{new_event.code}{ext}"
+            unique_filename = f"{new_event.code}{_image_extension(uploaded_group_photo.content_type)}"
             file_path = os.path.join(self.upload_dir, unique_filename)
 
             with open(file_path, "wb") as buffer:
@@ -96,7 +110,7 @@ class EventService:
             if 'file_path' in locals() and os.path.exists(file_path):
                 os.remove(file_path)
             logger.error(f"Error in add_event service: {str(e)}", exc_info=True)
-            raise DatabaseConnectionException(f"Database error: {str(e)}") from e
+            raise DatabaseConnectionException() from e
         
     async def get_all_events(self, skip : int = 0, limit : int = 100 ) -> list["Event"]:
         return await self.event_repo.get_all(skip=skip, limit=limit)
@@ -130,9 +144,14 @@ class EventService:
 
         if organizer_id != user_id and user_id not in co_organizer_ids:
                 logger.warning(f"User {user_id} is not organizer/co-organizer of event {event_id}, cannot manage members")
-                raise UnabletoRemovememberException("You are not able to remove users.")
+                raise UnabletoRemovememberException("Only the event organizer or co-organizers can do this")
         
         return event, co_organizer_ids
+
+    # Membership check: True if the user has joined this event (organizers join automatically on create)
+    async def is_event_member(self, event_id: UUID, user_id: UUID) -> bool:
+        participant = await self.ep_read_repo.get_event_participant_by_id(participant_id=user_id, event_id=event_id)
+        return participant is not None
 
     # Removes a regular participant; organizer/co-organizer initiating this action is validated first
     async def remove_participant_by_organizer_and_co_org(self, user_id : UUID, event_id : UUID, participant_id : UUID):
@@ -151,35 +170,51 @@ class EventService:
             raise UnabletoRemovememberException("Cannot remove an organizer or co-organizer")
 
         await self.ep_write_repo.remove_event_participant(event_participant=event_participant)
+        await self.event_repo.update_member_count(event_id=event_id, delta=-1)
         logger.info(f"Successfully Removed the Participat")
 
     # Removes a co-organizer; caller must be the main organizer or another co-organizer
     async def remove_co_organizer(self, user_id : UUID, event_id : UUID, co_organizer_id : UUID):
         
-        _, _ = await self.check_eligibility(event_id=event_id, user_id=user_id)
+        event, _ = await self.check_eligibility(event_id=event_id, user_id=user_id)
+
+        # A co-organizer may step down themselves, but only the main organizer can remove other co-organizers
+        if user_id != event.organizer_id and user_id != co_organizer_id:
+            logger.warning(f"Co-organizer {user_id} tried to remove co-organizer {co_organizer_id} in event {event_id}")
+            raise UnabletoRemovememberException("Only the event organizer can remove other co-organizers")
 
         await self.ep_write_repo.remove_co_organizer(event_id=event_id, user_id=co_organizer_id)
     
     # Lets the main organizer voluntarily step down and leave the event entirely
     async def remove_organizer_by_self(self, user_id : UUID, event_id : UUID):
         
+        # 404 if the event does not exist
+        await self.event_repo.get_event_by_id(event_id=event_id)
+
+        # 403 if the caller is not the main organizer (member or not)
         event_organizer = await self.ep_read_repo.get_organizer_of_event_by_id(event_id=event_id, user_id=user_id)
+        if event_organizer is None:
+            logger.warning(f"User {user_id} is not the organizer of event {event_id}, cannot self-remove as organizer")
+            raise UserUnauthorizedException("Only the event organizer can step down as organizer")
 
         event_participant = await self.ep_read_repo.get_event_participant_by_id(participant_id=user_id,
                                                                   event_id=event_id)
-        
+
         if event_participant is None:
-            logger.warning(f"User {user_id} is not a participant of event {event_id}")
-            raise UserNotFoundException(f"There is no any participant in event, you entered wrong id please try again.")
+            logger.warning(f"Organizer {user_id} has no participant record in event {event_id}")
+            raise UserNotFoundException("Organizer is not a participant of this event")
         
-        if event_participant and event_organizer is None:
-            logger.warning(f"User {user_id} is not the organizer of event {event_id}, cannot self-remove as organizer")
-            raise UserNotFoundException(f"You are not event Organizer, Unable to remove")
-        
-        # Removing organizer means removing both their participant record and organizer role
+        # The event must always have an owner: hand it to the oldest co-organizer, or refuse
+        co_organizer_ids = await self.ep_read_repo.get_co_organizer_of_event_by_id(event_id=event_id)
+        if not co_organizer_ids:
+            logger.warning(f"Organizer {user_id} tried to step down from event {event_id} with no co-organizer")
+            raise HTTPException(status_code=409,
+                                detail="Add a co-organizer before stepping down, or delete the event instead")
+
+        # Old organizer leaves the event; the co-organizer becomes the new organizer
         await self.ep_write_repo.remove_event_participant(event_participant=event_participant)
-        
-        await self.ep_write_repo.remove_event_organizer(event_id=event_id)
+        await self.ep_write_repo.promote_co_organizer(event_id=event_id, user_id=co_organizer_ids[0])
+        await self.event_repo.update_member_count(event_id=event_id, delta=-1)
 
         
     # Promotes an existing participant to co-organizer
@@ -200,10 +235,11 @@ class EventService:
         await self.ep_read_repo.check_participant_exist(event_id=event.event_id, user_id=user_id)
 
         await self.ep_write_repo.add_event_participant(user_id=user_id, event=event)
+        await self.event_repo.update_member_count(event_id=event.event_id, delta=1)
 
     async def get_joined_events(self, user_id: UUID, skip: int = 0, limit: int = 100) -> list["EventParticipant"]:
     
-        return await self.ep_read_repo.get_joined_events(user_id=user_id)
+        return await self.ep_read_repo.get_joined_events(user_id=user_id, skip=skip, limit=limit)
     
     async def get_all_participants(self, event_id: UUID, skip: int = 0, limit: int = 100):
     
@@ -296,6 +332,30 @@ class EventService:
         logger.info(f"Photo processed with embedding: {file_path}")
         
 
+    # Returns the file path of one event photo if this user may see it: the organizer and co-organizers
+    # see every photo, other members only the photos their own face was matched in
+    async def get_photo_file(self, event_id: UUID, event_photo_id: UUID, user_id: UUID) -> str:
+
+        event = await self.event_repo.get_event_by_id(event_id)   # 404 if missing
+        if not await self.is_event_member(event_id=event_id, user_id=user_id):
+            raise UserUnauthorizedException("Only event members can view photos")
+
+        photo = await self.event_repo.get_event_photo(event_id=event_id, event_photo_id=event_photo_id)
+        if photo is None:
+            raise EventPhotoNotFoundException()
+
+        if user_id != event.organizer_id:
+            co_organizers = await self.ep_read_repo.get_co_organizer_of_event_by_id(event_id=event_id) or []
+            if user_id not in co_organizers and not await self.event_repo.is_user_in_photo(event_photo_id, user_id):
+                raise UserUnauthorizedException("You can only view photos you appear in")
+
+        # Only the file name is taken from the stored path, so the result always stays inside ALBUM_DIR
+        file_path = os.path.join(ALBUM_DIR, photo.photo_url.replace("\\", "/").rsplit("/", 1)[-1])
+        if not os.path.isfile(file_path):
+            logger.error(f"File of event photo {event_photo_id} is missing on disk")
+            raise EventPhotoNotFoundException()
+        return file_path
+
     # Saves all uploaded photos to disk, then dispatches async processing (face detection/matching) via Celery
     async def upload_multi_event_photos(self, user_id, uploaded_event_photos, event_id):
 
@@ -305,9 +365,9 @@ class EventService:
 
         for idx, file in enumerate(uploaded_event_photos, 1):
             img_bytes = await file.read()
-            unique_filename = f"{uuid6.uuid7()}_{file.filename}"
+            unique_filename = f"{uuid6.uuid7()}{_image_extension(file.content_type, img_bytes)}"
 
-            upload_dir = "static/albums"
+            upload_dir = ALBUM_DIR
             if not os.path.exists(upload_dir):
                 os.makedirs(upload_dir)
 

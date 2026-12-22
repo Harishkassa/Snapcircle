@@ -19,7 +19,8 @@ from src.exception import (UserNotFoundException,
                       MissingRefreshToken,
                       InvalidRefreshToken,
                       ExpiredRefreshToken,
-                      CustomBaseException
+                      CustomBaseException,
+                      InvalidOTPException
                       )
 from src.db import redisconnection
 
@@ -27,12 +28,25 @@ from src.utils import GenerateOtp
 
 logger = logging.getLogger(__name__)
 
+# Refresh cookie is scoped to /api/v1/users so it reaches both /users/auth/* (verify-otp, refresh)
+# and /users/logout. Set and delete must use the same path.
+REFRESH_COOKIE_PATH = "/api/v1/users"
+
 
 class UserService:
  
     def __init__(self, user_repo: UserRepository, email_service: EmailService):
         self.repo          = user_repo
         self.email_service = email_service
+
+    # Login accepts a username or an email ("identifier"). Returns None if no such user.
+    async def _get_user_by_identifier(self, identifier: str) -> Optional["UserRegister"]:
+        if "@" in identifier:
+            return await self.repo.get_by_email(identifier)
+        try:
+            return await self.repo.get_user_by_name(identifier)
+        except UserNotFoundException:
+            return None
     
     # Registers a new user: creates the DB record, then attaches their captured face
     # (pulled from Redis, cached earlier during the face-capture websocket flow) as profile photo
@@ -200,28 +214,31 @@ class UserService:
     # Step 1 of email-based login: verify credentials, then generate + send OTP via email
     async def login_user_email_otp(self, email_id: str, password: str) -> None:
 
-        user = await self.repo.get_by_email(email_id)
+        # `email_id` is the login identifier: a username or an email
+        user = await self._get_user_by_identifier(email_id)
+        # Unknown user and wrong password give the same 400, so the API doesn't reveal who is registered
         if not user:
-            logger.warning(f"No user found in table for this email {email_id}")
-            raise UserNotFoundException(f"User {email_id} not found!")
+            logger.warning("Login attempt for an unknown identifier")
+            raise InvalidCredentialsException("Invalid credentials")
 
         if not PasswordManager.verify(password, user.password):
             logger.warning(f"Password verification failed")
             raise InvalidCredentialsException("Invalid credentials")
 
         otp = GenerateOtp.generate_otp()
-        await redisconnection.save_otp_with_rate_limit(email_id=email_id, new_otp=otp, channel="email")
+        await redisconnection.save_otp_with_rate_limit(email_id=user.email_id, new_otp=otp, channel="email")
         # Fire-and-forget: actual sending happens asynchronously via Celery worker
-        send_email_task.delay(email_id=email_id, otp=otp)
+        send_email_task.delay(email_id=user.email_id, otp=otp)
         logger.info(f"OTP sent to user via email id")
 
     # Step 1 of mobile-based login: verify credentials, then generate + send OTP via SMS
     async def login_user_mobile_otp(self, email_id: str, password: str) -> None:
 
-        user = await self.repo.get_by_email(email_id)
+        # `email_id` is the login identifier: a username or an email
+        user = await self._get_user_by_identifier(email_id)
         if not user:
-            logger.warning(f"No user found in table for this email {email_id}")
-            raise UserNotFoundException(f"User {email_id} not found!")
+            logger.warning("Login attempt for an unknown identifier")
+            raise InvalidCredentialsException("Invalid credentials")
 
         if not PasswordManager.verify(password, user.password):
             logger.warning(f"Password verification failed")
@@ -233,15 +250,16 @@ class UserService:
         logger.info(f"OTP sent to user via SMS")
 
     # Resends a fresh OTP to the user's email (subject to cooldown inside save_otp_with_rate_limit)
-    async def resend_otp_email(self, email_id: str) -> None:\
-    
+    async def resend_otp_email(self, email_id: str) -> None:
+
         user = await self.repo.get_by_email(email_id)
         if not user:
-            logger.warning(f"No user found in table for this email {email_id}")
-            raise UserNotFoundException(f"User {email_id} not found!")
+            # Same response as for a real user, so the API doesn't reveal who is registered
+            logger.warning("Resend OTP requested for an unknown email; nothing sent")
+            return
 
         otp = GenerateOtp.generate_otp()
-        logger.debug(f"otp {otp} resent via email")
+        logger.debug("OTP generated for resend via email")
         await redisconnection.save_otp_with_rate_limit(email_id=email_id, new_otp=otp, channel="email")  # 60 sec cooldown check
         send_email_task.delay(email_id=email_id, otp=otp)
         logger.info(f"OTP resent to user {email_id} via email")
@@ -251,24 +269,26 @@ class UserService:
 
         user = await self.repo.get_by_email(email_id)
         if not user:
-            logger.warning(f"No user found in table for this email {email_id}")
-            raise UserNotFoundException(f"User {email_id} not found!")
+            # Same response as for a real user, so the API doesn't reveal who is registered
+            logger.warning("Resend OTP requested for an unknown email; nothing sent")
+            return
 
         otp = GenerateOtp.generate_otp()
-        logger.debug(f"otp {otp} resent via mobile")
+        logger.debug("OTP generated for resend via mobile")
         await redisconnection.save_otp_with_rate_limit(email_id=user.email_id, new_otp=otp, channel="mobile")  # 60 sec cooldown check
         send_sms_task.delay(mobile_number=user.mobile_number, otp=otp)
         logger.info(f"OTP resent to user {email_id} via SMS")
     
     # Final step of login: verifies OTP, then issues access token + sets refresh token cookie
     async def verify_otp_at_login(self, response, email_id: str, otp: str) -> str:
-            
-        user = await self.repo.get_by_email(email_id)
-        if not user:
-            logger.warning(f"No user found in table for this email {email_id}")   
-            raise UserNotFoundException(f"User {email_id} not found!")
 
-        if await redisconnection.otp_verification_by_email(email_id, otp):
+        # `email_id` is the login identifier (username or email); the OTP is stored under the real email
+        user = await self._get_user_by_identifier(email_id)
+        if not user:
+            logger.warning("OTP verification for an unknown identifier")
+            raise InvalidOTPException("Invalid OTP provided")   # same as a wrong OTP
+
+        if await redisconnection.otp_verification_by_email(user.email_id, otp):
 
             # Generate access token
             access_token = JWTManager.create_access_token(data={
@@ -337,20 +357,24 @@ class UserService:
         if refresh_token:
             token_hash = JWTManager.hash_token(refresh_token)
 
-            await self.repo.revoke_single_token(token_hash=token_hash)
-        response.delete_cookie(settings.REFRESH_COOKIE_NAME, path="/api/v1/users/auth")
+            try:
+                await self.repo.revoke_single_token(token_hash=token_hash)
+            except InvalidRefreshToken:
+                # Unknown/stale cookie: nothing to revoke, but logout must still succeed and clear it
+                logger.warning("Logout called with an unknown refresh token; clearing cookie anyway")
+        response.delete_cookie(settings.REFRESH_COOKIE_NAME, path=REFRESH_COOKIE_PATH)
 
     # Initiates password reset by generating and emailing an OTP to the registered email
     async def forgot_password(self, email_id : str) -> str:
     
         user = await self.repo.get_by_email(email_id)
         if not user:
-            logger.warning(f"No user found in table for this email {email_id}")    
-            raise UserNotFoundException(f"User {email_id} not found!")
+            # Same response as for a real user, so the API doesn't reveal who is registered
+            logger.warning("Forgot-password requested for an unknown email; nothing sent")
+            return
         
         # await self.repo.email_sending(user.email_id)
         otp = GenerateOtp.generate_otp()
-        print("otp", otp)
         await redisconnection.save_otp_with_rate_limit(email_id=email_id, new_otp=otp)
         send_email_task.delay(email_id=email_id, otp=otp)
         logger.info(f"OTP sent to user {email_id} (email + sms)")
@@ -358,11 +382,15 @@ class UserService:
 
     # Completes password reset: verifies OTP, consumes it (single-use), then updates the password
     async def reset_password(self, email_id, otp, new_password) -> str:
-            
+
+        # Strength is checked by the UserUpdatePassword schema; here it must just be present
+        if not new_password:
+            raise HTTPException(status_code=400, detail="new_password is required")
+
         user = await self.repo.get_by_email(email_id)
         if not user:
-            logger.warning(f"No user found in table for this email {email_id}")    
-            raise UserNotFoundException(f"User {email_id} not found!")
+            logger.warning("Reset-password attempt for an unknown email")
+            raise InvalidOTPException("Invalid OTP provided")   # same as a wrong OTP
         
         if await redisconnection.otp_verification_by_email(email_id, otp):
             
@@ -372,17 +400,17 @@ class UserService:
     async def get_matched_photos_for_user(self, user_id : UUID):
         return await self.repo.get_matched_photos_for_user(user_id=user_id)
     
-    # Sets the httpOnly refresh token cookie, scoped to /auth endpoints only
+    # Sets the httpOnly refresh token cookie, scoped to /api/v1/users (auth endpoints + logout)
     def set_refresh_cookie(self, response: Response, raw_token: str):
         try:
             response.set_cookie(
                 key=settings.REFRESH_COOKIE_NAME,
                 value=raw_token,
                 httponly=True,
-                secure=False,        # HTTPS only — use False only for local http dev
+                secure=settings.COOKIE_SECURE,  # True by default (HTTPS only); false only for plain-http dev
                 samesite="strict",  # or "lax" if you need cross-site navigation flows
                 max_age=settings.REFRESH_TOKEN_EXPIRE_DAYS * 24 * 3600,
-                path="/api/v1/users/auth",        # scope the cookie to auth endpoints only
+                path=REFRESH_COOKIE_PATH,        # covers /users/auth/* and /users/logout
             )
         except Exception as e:
             raise HTTPException(status_code=410, detail=f"error occured {e}")

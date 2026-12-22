@@ -52,7 +52,12 @@ class EventParticipantWriteRepository:
                 event_id = event.event_id
             )
         self.db.add(new_participant)
-        await self.db.flush()
+        try:
+            await self.db.flush()
+        except IntegrityError:
+            # UNIQUE(user_id, event_id): a parallel request already added this user
+            logger.warning(f"Duplicate join blocked for user {user_id} in event {event.event_id}")
+            raise UserAlreadyExistsException(f"User {user_id} Already Exist")
 
         logger.info(f"Event participant added into table")  
     
@@ -73,6 +78,20 @@ class EventParticipantWriteRepository:
         
         await self.db.flush()
         logger.info(f"Organizer ID successfully removed")
+
+    # Hands the event to a co-organizer: they become the main organizer and leave the co-organizer table
+    @handle_db_errors("promote_co_organizer")
+    async def promote_co_organizer(self, event_id: UUID, user_id: UUID):
+
+        event = await self.event_repo.get_event_by_id(event_id=event_id)
+        co_organizer = await self.ep_read_repo.get_event_co_organizer(event_id=event_id, user_id=user_id)
+        if co_organizer is None:
+            raise UserNotFoundException("No any co-organizer found")
+
+        await self.db.delete(co_organizer)
+        event.organizer_id = user_id
+        await self.db.flush()
+        logger.info(f"Co-organizer {user_id} promoted to organizer of event {event_id}")
 
     @handle_db_errors("remove_co_organizer") 
     async def remove_co_organizer(self, event_id: UUID, user_id: UUID):

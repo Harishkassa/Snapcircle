@@ -4,6 +4,7 @@ services:
     build:
       context: .
       dockerfile: Docker/Dockerfile.api
+    restart: on-failure:3
     env_file:
       - .env
     volumes:
@@ -12,7 +13,7 @@ services:
       - ./deepface_weights:/root/.deepface/weights
     ports:
       - "127.0.0.1:8000:8080"
-    command: ["uvicorn", "src.main:app", "--host", "0.0.0.0", "--port", "8080", "--ws-ping-interval", "30", "--ws-ping-timeout", "30"]
+    command: ["uvicorn", "src.main:app", "--host", "0.0.0.0", "--port", "8080", "--ws-ping-interval", "30", "--ws-ping-timeout", "30", "--no-proxy-headers"]
     depends_on:
       db:
         condition: service_healthy
@@ -35,6 +36,9 @@ services:
     build:
       context: .
       dockerfile: Docker/Dockerfile.worker
+    # one process: each Celery process loads its own copy of the face models (about 1 GB)
+    command: ["celery", "-A", "src.services.v1.email_service:celery_app", "worker", "--loglevel=info", "--concurrency=1"]
+    restart: on-failure:3
     env_file:
       - .env
     volumes:
@@ -59,7 +63,8 @@ services:
       POSTGRES_DB: ${POSTGRES_DB}   
       POSTGRES_PORT: ${POSTGRES_PORT}  # Fixed here
     ports:
-      - "${POSTGRES_PORT}:5432"  
+      # this computer only (pgAdmin: localhost:5434); the app reaches it as db:5432 inside Docker
+      - "127.0.0.1:5434:5432"
     volumes:
       - postgres_data:/var/lib/postgresql/data
     deploy:
@@ -103,7 +108,7 @@ services:
     image: redis:8.10.1-alpine
     container_name: fastapi_redis
     ports:
-    - "${REDIS_PORT}:6379"
+    - "127.0.0.1:${REDIS_PORT}:6379"   # this computer only
     environment:
       REDIS_PASSWORD: ${REDIS_PASSWORD}
     volumes:

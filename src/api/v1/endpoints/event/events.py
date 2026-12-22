@@ -84,8 +84,15 @@ async def get_event(
 ):
     if current_user.role_name != "User":
         raise HTTPException(status_code=403, detail="Forbidden")
-    
-    return await service.get_event_by_id(event_id)
+
+    # Load first so a missing event returns 404 (EventNotFoundException) before the membership check
+    event = await service.get_event_by_id(event_id)
+
+    # Event details include the join code, so only members may read them
+    if not await service.is_event_member(event_id=event_id, user_id=current_user.user_id):
+        raise HTTPException(status_code=403, detail="Only event members can view this event")
+
+    return event
 
 
 # Updates details of an existing event
@@ -101,7 +108,12 @@ async def update_event(
 ):
     if current_user.role_name != "User":
         raise HTTPException(status_code=403, detail="Forbidden")
-    
+
+    # Only the main organizer can change event details
+    event = await service.get_event_by_id(event_id=event_id)
+    if event.organizer_id != current_user.user_id:
+        raise HTTPException(status_code=403, detail="Only the event organizer can update this event")
+
     await service.update_event_details(event_id, event_update)
     return {"message": f"Event {event_id} is updated"}
 
@@ -118,6 +130,11 @@ async def delete_event(
 ):
     if current_user.role_name != "User":
         raise HTTPException(status_code=403, detail="Forbidden")
-    
+
+    # Only the main organizer can delete the event
+    event = await service.get_event_by_id(event_id=event_id)
+    if event.organizer_id != current_user.user_id:
+        raise HTTPException(status_code=403, detail="Only the event organizer can delete this event")
+
     await service.delete_event(event_id)
     return {"message": f"Event {event_id} is deleted"}

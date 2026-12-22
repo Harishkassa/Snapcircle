@@ -16,7 +16,8 @@ from pathlib import Path
 from botocore.config import Config
 from passlib.context import CryptContext
 from datetime import datetime, timedelta, timezone
-from jose import jwt
+# NOTE: `jwt` above is PyJWT. security.py uses PyJWT's API (InvalidTokenError, ExpiredSignatureError);
+# a later `from jose import jwt` used to shadow it and turned invalid tokens into 500s.
 
 
 # internal imports

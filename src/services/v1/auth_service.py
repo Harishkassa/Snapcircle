@@ -4,16 +4,23 @@ from src.services.v1 import *
 from src.core import (JWTManager)
 from src.exception import (UserUnauthorizedException,
                            UserNotAuthenticated,
+                           UserNotFoundException,
                            CustomBaseException,
                            DatabaseConnectionException)
 
 from src.repository.user import UserRepository
 from src.db import db, redisconnection
 
+logger = logging.getLogger(__name__)
+
 http_bearer = HTTPBearer(auto_error=False)
 
 # FastAPI dependency: extracts and validates the bearer token, returns the authenticated user
 async def get_current_user(credentials: HTTPAuthorizationCredentials = Depends(http_bearer), db : Session = Depends(db.get_db)):
+    # No Authorization header: HTTPBearer(auto_error=False) gives None -> 401, not a crash
+    if credentials is None:
+        raise UserNotAuthenticated("Not authenticated, please login")
+
     try:
         token = credentials.credentials
 
@@ -32,7 +39,11 @@ async def get_current_user(credentials: HTTPAuthorizationCredentials = Depends(h
     
         # Fetch the actual user record from DB using the id embedded in the token
         user_repository = UserRepository(db=db)
-        user = await user_repository.get_by_id(user_id=user_id)
+        try:
+            user = await user_repository.get_by_id(user_id=user_id)
+        except UserNotFoundException:
+            # The token is valid but the account was deleted: the caller must log in again (401, not 404)
+            raise UserNotAuthenticated("This account no longer exists, please login again")
                     
         return user
 
@@ -41,4 +52,6 @@ async def get_current_user(credentials: HTTPAuthorizationCredentials = Depends(h
         raise
     except Exception as e:
         # Wrap any unexpected error (e.g. DB failure) into a consistent exception type
-        raise DatabaseConnectionException(f"Database error: {str(e)}")
+        # The details go to the log only: they can name tables, hosts or library internals
+        logger.error(f"Could not authenticate the request: {e}", exc_info=True)
+        raise DatabaseConnectionException() from e

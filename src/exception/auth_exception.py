@@ -11,14 +11,20 @@ class OTPVerificationException(CustomBaseException):
     def __init__(self, message = "Failed to verify the otp"):
         super().__init__(message, status_code = 500)
 
+class InvalidOTPException(OTPVerificationException):
+    """Wrong or malformed OTP sent by the client (400). Subclass, so `except OTPVerificationException` still catches it."""
+    def __init__(self, message = "Invalid OTP provided"):
+        CustomBaseException.__init__(self, message, status_code = 400)
+
 class OTPHashingException(CustomBaseException):
     """Triggered when otp hashing failed"""
     def __init__(self, message = "Unable to hash the otp"):
         super().__init__(message, status_code = 500)
 
 class OTPRateLimitException(CustomBaseException):
+    """Triggered when an OTP is requested again before the cooldown ends"""
     def __init__(self, message = "You already got an email please check!"):
-        super().__init__(message, status_code = 400)
+        super().__init__(message, status_code = 429)
 
 class OTPExpiredException(CustomBaseException):
     def __init__(self, message = "Otp already expired or not available"):
@@ -44,7 +50,7 @@ class JWTVerificationfailedException(CustomBaseException):
 class JWTCreationfailedException(CustomBaseException):
     """Triggered when jwt token creation failed"""
     def __init__(self, message = "Unable to create the Jwt token, token creation failed:"):
-        super().__init__(message, status_code = 401)
+        super().__init__(message, status_code = 500)
 
 # Email related
 class EmailDeliveryException(CustomBaseException):

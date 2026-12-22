@@ -1,3 +1,5 @@
+from typing import Union
+
 from src.api.v1.endpoints.user import *
 from src.api.v1.router import router
 
@@ -10,6 +12,7 @@ from src.utils import limiter
 from src.schemas.v1 import (
     UserCreate, 
     UserResponse, 
+    PublicUserResponse,
     UserUpdate,
     UpdateProfilePhoto
 )
@@ -34,7 +37,9 @@ async def register_user(
 
 # Updates the profile photo of the currently authenticated user
 @router.put("/profile-photo")
+@limiter.limit("5/minute")
 async def update_profile_photo(
+    request: Request,
     update_user_data: UpdateProfilePhoto = Body(...),
     current_user: UserRegister = Depends(get_current_user),
     service: UserService = Depends(get_user_service)):
@@ -76,21 +81,26 @@ async def get_matched_photos(
     
     if current_user.role_name != "User":
         raise HTTPException(status_code=403, detail="Forbidden")
-    
+
+    # Users can only see the photos their own face was matched in
+    if current_user.user_id != user_id:
+        raise HTTPException(status_code=403, detail="You can only view your own matched photos")
+
     detected_faces = await service.get_matched_photos_for_user(user_id)
     # Reshape ORM objects into a lightweight response payload
     return [
         {
             "event_photo_id": df.event_photo_id,
             "photo_url": df.event_photos.photo_url,
+            "download_url": f"/api/v1/events/{df.event_photos.event_id}/photos/{df.event_photo_id}",
             "detected_face_id": df.detected_face_id,
         }
         for df in detected_faces
     ]
 
 
-# Returns details of a single user by ID (sensitive fields excluded from response)
-@router.get("/{user_id}", response_model=UserResponse,
+# Returns your own details, or only the id and username of another user
+@router.get("/{user_id}", response_model=Union[UserResponse, PublicUserResponse],
             response_description="Returns User Details",
             response_class=JSONResponse,
             response_model_exclude={"role_name", "profile_photo_id", "mobile_number"})
@@ -104,7 +114,10 @@ async def get_user(
     if current_user.role_name != "User":
         raise HTTPException(status_code=403, detail="Forbidden")
     
-    return await service.get_user(user_id)
+    user = await service.get_user(user_id)
+    if current_user.user_id == user_id:
+        return UserResponse.model_validate(user)
+    return PublicUserResponse.model_validate(user)
 
 
 # Updates a user's username
@@ -121,7 +134,11 @@ async def update_user(
     
     if current_user.role_name != "User":
         raise HTTPException(status_code=403, detail="Forbidden")
-    
+
+    # Users can only update their own account
+    if current_user.user_id != user_id:
+        raise HTTPException(status_code=403, detail="You can only update your own account")
+
     await service.update_user(user_id, user_update.new_username)
 
     return {"message" : f"User {current_user.user_id} is updated"}
@@ -140,7 +157,11 @@ async def delete_user(
     
     if current_user.role_name != "User":
         raise HTTPException(status_code=403, detail="Forbidden")
-    
+
+    # Users can only delete their own account
+    if current_user.user_id != user_id:
+        raise HTTPException(status_code=403, detail="You can only delete your own account")
+
     await service.delete_user(user_id=user_id)
 
     return {"message" : f"User {current_user.user_id} is deleted"}

@@ -200,7 +200,7 @@ class UserRepository:
     async def issue_refresh_token(self, user_id: UUID, family_id: Optional[UUID] = None) -> str:
         """Creates a new opaque refresh token, stores its hash, returns the raw token."""
         raw_token = secrets.token_urlsafe(64)
-        logger.info(f"refresh raw token is: {raw_token}")
+        logger.info(f"Refresh token issued for user {user_id}")
         record = RefreshToken(
             token_hash=JWTManager.hash_token(raw_token),
             user_id=user_id,

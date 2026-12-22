@@ -9,9 +9,14 @@ All actual detection/scoring logic lives in services/face_service.py.
 All per-connection state lives in schemas/face_session.py (FaceSession).
 """
 
+import asyncio
+import json
+import time
+
 from src.api.v1.endpoints.user import *
 
-from src.utils import MIN_SHARPNESS, LOCK_FRAMES_REQUIRED, FACE_TTL_SECONDS
+from src.utils import MIN_SHARPNESS, LOCK_FRAMES_REQUIRED, FACE_TTL_SECONDS, SOCKET_LIMITS
+from src.utils import WebSocketLimiter, get_client_ip
 from src.api.v1.router import router
 from src.schemas.v1 import FaceSession
 from src.db.redis_connection import redisconnection
@@ -29,10 +34,26 @@ logger = logging.getLogger(__name__)
 
 router = APIRouter()
 
+socket_limiter = WebSocketLimiter("face-capture", SOCKET_LIMITS.NEW_PER_IP, SOCKET_LIMITS.MAX_OPEN_PER_IP)
+
+
+# Tells the client why, then closes the connection
+async def _refuse(websocket: WebSocket, message: str, code: int = 1008):
+    await websocket.send_json(build_feedback("error", message=message))
+    await websocket.close(code=code)
+
 
 @router.websocket("/ws/face-capture")
 async def face_capture_ws(websocket: WebSocket):
     await websocket.accept()
+
+    # No login here (this runs before registration), so the limits below protect the CPU instead
+    ip = get_client_ip(websocket)
+    if not await socket_limiter.acquire(ip):
+        logger.warning(f"Face capture refused for {ip}: too many connections")
+        await _refuse(websocket, "Too many face capture attempts. Please wait a minute and try again.")
+        return
+    deadline = time.monotonic() + SOCKET_LIMITS.MAX_SESSION_SECONDS
 
     # Each connection gets its own isolated session state (tracks streaks, best frame, etc.)
     session = FaceSession(session_id=str(uuid6.uuid7()))
@@ -42,13 +63,21 @@ async def face_capture_ws(websocket: WebSocket):
         while True:
             # ---- 1. Receive frame ----
             try:
-                data = await websocket.receive_json()
-            except ValueError:
+                remaining = max(0.0, deadline - time.monotonic())
+                text = await asyncio.wait_for(websocket.receive_text(), min(SOCKET_LIMITS.IDLE_SECONDS, remaining))
+                if len(text) > SOCKET_LIMITS.MAX_FRAME_CHARS:
+                    await _refuse(websocket, "Frame is too large", code=1009)
+                    break
+                data = json.loads(text)
+            except asyncio.TimeoutError:
+                await _refuse(websocket, "Face capture timed out. Please start again.")
+                break
+            except (ValueError, KeyError):   # KeyError: a binary message instead of text
                 await websocket.send_json(build_feedback("error", message="Invalid JSON"))
                 continue
 
             # Client is expected to send base64-encoded frame under "frame" key
-            b64_frame = data.get("frame")
+            b64_frame = data.get("frame") if isinstance(data, dict) else None
             if not b64_frame:
                 await websocket.send_json(build_feedback("error", message="Missing 'frame' field"))
                 continue
@@ -151,3 +180,6 @@ async def face_capture_ws(websocket: WebSocket):
             await websocket.close(code=1011, reason="Internal server error")
         except Exception:
             logger.debug(f"[{session.session_id}] websocket already closed while closing")
+
+    finally:
+        socket_limiter.release(ip)

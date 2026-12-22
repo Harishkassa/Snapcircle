@@ -16,3 +16,5 @@ MAX_DETECTION_DIM = cfg.face_params.MAX_DETECTION_DIM
 SAVE_DIR = cfg.face_params.SAVE_DIR
 FACE_TTL_SECONDS = cfg.face_params.FACE_TTL_SECONDS
 MATCH_THRESHOLD = cfg.face_params.MATCH_THRESHOLD
+
+SOCKET_LIMITS = cfg.socket_limits
