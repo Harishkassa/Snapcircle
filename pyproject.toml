@@ -1,5 +1,5 @@
 [project]
-name = "default-prediction-main"
+name = "snapcircle"
 version = "0.1.0"
 description = "python fixed dependencies"
 authors = [
