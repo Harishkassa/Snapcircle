@@ -18,6 +18,13 @@ class ProfilePhotoResponse(BaseModel):
 
     model_config = ConfigDict(from_attributes=True)
 
+# What other users may see: no email or mobile number
+class PublicUserResponse(BaseModel):
+    user_id: UUID
+    username: str
+
+    model_config = ConfigDict(from_attributes=True)
+
 class UserResponse(UserBase):
     user_id : UUID
     role_name : str = "User"

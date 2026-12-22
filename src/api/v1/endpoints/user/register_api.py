@@ -1,3 +1,5 @@
+from typing import Union
+
 from src.api.v1.endpoints.user import *
 from src.api.v1.router import router
 
@@ -10,6 +12,7 @@ from src.utils import limiter
 from src.schemas.v1 import (
     UserCreate, 
     UserResponse, 
+    PublicUserResponse,
     UserUpdate,
     UpdateProfilePhoto
 )
@@ -96,8 +99,8 @@ async def get_matched_photos(
     ]
 
 
-# Returns details of a single user by ID (sensitive fields excluded from response)
-@router.get("/{user_id}", response_model=UserResponse,
+# Returns your own details, or only the id and username of another user
+@router.get("/{user_id}", response_model=Union[UserResponse, PublicUserResponse],
             response_description="Returns User Details",
             response_class=JSONResponse,
             response_model_exclude={"role_name", "profile_photo_id", "mobile_number"})
@@ -111,7 +114,10 @@ async def get_user(
     if current_user.role_name != "User":
         raise HTTPException(status_code=403, detail="Forbidden")
     
-    return await service.get_user(user_id)
+    user = await service.get_user(user_id)
+    if current_user.user_id == user_id:
+        return UserResponse.model_validate(user)
+    return PublicUserResponse.model_validate(user)
 
 
 # Updates a user's username

@@ -110,7 +110,7 @@ class EventService:
             if 'file_path' in locals() and os.path.exists(file_path):
                 os.remove(file_path)
             logger.error(f"Error in add_event service: {str(e)}", exc_info=True)
-            raise DatabaseConnectionException(f"Database error: {str(e)}") from e
+            raise DatabaseConnectionException() from e
         
     async def get_all_events(self, skip : int = 0, limit : int = 100 ) -> list["Event"]:
         return await self.event_repo.get_all(skip=skip, limit=limit)

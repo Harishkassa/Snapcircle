@@ -11,7 +11,7 @@ from uuid import UUID
 
 # internal imports
 from src.schemas.v1.user.base import UserBase
-from src.schemas.v1.user.respone import UserResponse, LoginResponse, ProfilePhotoResponse
+from src.schemas.v1.user.respone import UserResponse, PublicUserResponse, LoginResponse, ProfilePhotoResponse
 from src.schemas.v1.user.create import UserCreate
 from src.schemas.v1.user.login import LoginRequest, OtpVerification, ResendOtpTemp
 from src.schemas.v1.event.base import EventBase, EventPhotosBase
