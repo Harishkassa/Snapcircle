@@ -2,6 +2,13 @@
 
 SnapCircle is a FastAPI backend for sharing event photos. Each user registers with a live face capture. When an organizer uploads event photos, the backend finds every face in them and matches each face to a registered member. Each member can then list and download only the photos they appear in.
 
+## Status
+
+- Runs end to end with Docker Compose on one computer: face capture from a webcam, registration, OTP login, events, photo matching, download and logout were all tested on the real stack.
+- 88 automated tests, run against a real PostgreSQL database.
+- Face matching was measured on 40 people: 118 of 120 right matches, no wrong ones.
+- Not deployed to a server yet. HTTPS and a server setup are the next steps.
+
 ## How it works
 
 1. **Face capture (WebSocket).** The client streams camera frames to `/api/v1/face_capture/ws/face-capture`. RetinaFace detects the face. The frame is accepted only if the face is big, sharp and steady enough. The crop is kept in Redis for 5 minutes under a temporary id.
