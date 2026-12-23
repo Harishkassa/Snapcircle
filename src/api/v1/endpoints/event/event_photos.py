@@ -1,4 +1,4 @@
-from typing import Annotated
+from typing import Annotated, Literal
 from fastapi import File
 from fastapi.responses import FileResponse
 from src.api.v1.endpoints.event import *
@@ -33,7 +33,7 @@ async def upload_multi_event_photos(
     return await service.upload_multi_event_photos(current_user.user_id, uploaded_event_photos, event_id)
 
 
-# Downloads one event photo; who may see it is decided in the service layer
+# Downloads one event photo, or its small copy for galleries; who may see it is decided in the service layer
 @router.get("/{event_id}/photos/{event_photo_id}",
             response_description="Returns the photo file",
             response_class=FileResponse)
@@ -41,11 +41,14 @@ async def upload_multi_event_photos(
 async def download_event_photo(
     event_id: UUID = Path(..., description="Event's ID"),
     event_photo_id: UUID = Path(..., description="Event photo's ID"),
+    size: Literal["original", "thumb"] = Query("original", description="thumb = small copy for galleries"),
     current_user: UserRegister = Depends(get_current_user),
     service: EventService = Depends(get_event_service)
 ):
     if current_user.role_name != "User":
         raise HTTPException(status_code=403, detail="Forbidden")
 
-    file_path = await service.get_photo_file(event_id=event_id, event_photo_id=event_photo_id, user_id=current_user.user_id)
+    file_path = await service.get_photo_file(
+        event_id=event_id, event_photo_id=event_photo_id, user_id=current_user.user_id, thumbnail=size == "thumb"
+    )
     return FileResponse(file_path, headers={"Cache-Control": "private, no-store"})

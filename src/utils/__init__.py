@@ -16,6 +16,7 @@ from PIL import Image
 from src.utils.file_validator import filevalidator
 from src.utils.generate_event_code import GenerateEventCode
 from src.utils.similarity import find_best_match
+from src.utils.thumbnail import make_thumbnail
 from src.utils.generate_otp import GenerateOtp 
 from src.utils.rate_limiter import limiter, get_client_ip, WebSocketLimiter
 from src.utils.hydra_initialization import  (

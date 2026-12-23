@@ -2,6 +2,7 @@ from src.schemas.v1 import *
 
 # schemas for login response containing user details and authentication token
 class LoginResponse(BaseModel):
+    user_id: UUID  # id of the logged-in user (the UI needs it for /users/matched-photos/{user_id})
     username: str  # username of the logged-in user
     role_name: str  # Role assigned to the user
     access_token: str  # JWT access token

@@ -99,9 +99,10 @@ async def verify_otp(
     # Sets refresh token cookie on `response` internally within the service call
     access_token, user = await service.verify_otp_at_login(response=response, email_id=otp_verification_data.username, otp=otp_verification_data.password)
 
-    return LoginResponse(username=user.username,
-                        role_name=user.role_name, 
-                        access_token=access_token, 
+    return LoginResponse(user_id=user.user_id,
+                        username=user.username,
+                        role_name=user.role_name,
+                        access_token=access_token,
                         token_type="bearer")    
 
 
@@ -123,9 +124,10 @@ async def refresh(
     
     new_access_token, user = await service.refresh(response, refresh_token, old_access_token)
 
-    return LoginResponse(username=user.username,
-                        role_name=user.role_name, 
-                        access_token=new_access_token, 
+    return LoginResponse(user_id=user.user_id,
+                        username=user.username,
+                        role_name=user.role_name,
+                        access_token=new_access_token,
                         token_type="bearer")   
 
 # Logs the user out by blacklisting their access token (and revoking refresh token in service layer)
