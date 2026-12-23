@@ -1,0 +1,58 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Reset password – SnapCircle</title>
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="/ui/css/style.css">
+</head>
+<body>
+<main class="narrow">
+<h1>Reset your password</h1>
+<form class="card" id="ask">
+  <label>Email <input id="email" type="email" required autocomplete="username"></label>
+  <button class="wide">Send code</button>
+</form>
+<form class="card" id="reset" hidden>
+  <p>If this email is registered, a code is on its way. It works for 5 minutes.</p>
+  <label>6-digit code <input class="otp" id="otp" inputmode="numeric" autocomplete="one-time-code" required pattern="[0-9]{6}" maxlength="6"></label>
+  <label>New password <input id="password" type="password" required autocomplete="new-password"></label>
+  <ul class="rules" id="rules"></ul>
+  <button class="wide">Change password</button>
+  <button class="wide plain" type="button" id="resend" style="margin-top:10px">Send a new code</button>
+</form>
+<p><a href="/users/login">Back to log in</a></p>
+</main>
+<script type="module">
+import { $, api, busy, countdown, goWith, onSubmit, passwordRules, store } from "/ui/js/api.js";
+
+$("email").value = store.get("email") || "";
+passwordRules($("password"), $("rules"));
+
+async function sendCode() {
+  await api("/users/forgot-password", { method: "POST", auth: false, json: { email_id: $("email").value.trim() } });
+}
+const wait = () => countdown(Date.now() + 60000, left => {
+  $("resend").disabled = left > 0;
+  $("resend").textContent = left ? `Send a new code in ${left} s` : "Send a new code";
+});
+
+onSubmit($("ask"), async () => {
+  await sendCode();
+  $("ask").hidden = true;
+  $("reset").hidden = false;
+  $("otp").focus();
+  wait();
+});
+$("resend").addEventListener("click", async () => { if (await busy($("resend"), sendCode)) wait(); });
+
+onSubmit($("reset"), async () => {
+  const email = $("email").value.trim();
+  await api("/users/reset-password", { method: "POST", auth: false, json: { email_id: email, otp: $("otp").value, new_password: $("password").value } });
+  store.set("email", email);
+  goWith("Password changed. Log in with the new one.", "/users/login");
+});
+</script>
+</body>
+</html>

@@ -1,0 +1,49 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Log in – SnapCircle</title>
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="/ui/css/style.css">
+</head>
+<body>
+<main class="narrow">
+<h1>Log in</h1>
+<form class="card" id="form">
+  <label>Email <input id="email" type="email" required autocomplete="username"></label>
+  <label>Password <input id="password" type="password" required autocomplete="current-password"></label>
+  <fieldset>
+    <legend>Send my code by</legend>
+    <label><input type="radio" name="channel" value="email" checked>Email</label>
+    <label><input type="radio" name="channel" value="mobile">SMS</label>
+  </fieldset>
+  <button class="wide">Send code</button>
+  <p id="have" hidden style="margin:14px 0 0"><a href="/users/verify-otp">I already have a code</a></p>
+</form>
+<p><a href="/users/forgot-password">Forgot password?</a></p>
+<p>New here? <a href="/users/face-capture">Register</a></p>
+</main>
+<script type="module">
+import { $, api, home, onSubmit, session, store } from "/ui/js/api.js";
+
+if (session.user) location.replace(home());
+$("email").value = store.get("email") || "";
+
+onSubmit($("form"), async () => {
+  const email = $("email").value.trim();
+  const channel = $("form").elements.channel.value;
+  const login = { email, channel, next: new URLSearchParams(location.search).get("next"), resendAt: Date.now() + 60000 };
+  try {
+    await api(`/users/auth/login/${channel}-otp`, { method: "POST", auth: false, json: { identifier: email, password: $("password").value } });
+  } catch (e) {
+    if (e.status === 429) { store.set("login", login); $("have").hidden = false; }   // a code may have been sent already
+    throw e;
+  }
+  store.set("email", email);
+  store.set("login", { ...login, resendAt: Date.now() + 60000 });   // the backend's 60 seconds start when the code is made
+  location.href = "/users/verify-otp";
+});
+</script>
+</body>
+</html>

@@ -1,0 +1,57 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Enter code – SnapCircle</title>
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="/ui/css/style.css">
+</head>
+<body>
+<main class="narrow">
+<h1>Enter your code</h1>
+<p id="where"></p>
+<form class="card" id="form">
+  <label>6-digit code
+    <input class="otp" id="otp" inputmode="numeric" autocomplete="one-time-code" required pattern="[0-9]{6}" maxlength="6" autofocus></label>
+  <button class="wide">Log in</button>
+</form>
+<div class="row"><button class="plain" type="button" id="resend">Send a new code</button><a href="/users/login">Use another account</a></div>
+</main>
+<script type="module">
+import { $, api, busy, countdown, home, onSubmit, session, store, toast } from "/ui/js/api.js";
+
+const login = store.get("login");
+if (!login) location.replace("/users/login");
+else {
+  $("where").textContent = login.channel === "email"
+    ? `We sent a code to ${login.email}. It works for 5 minutes. Check spam too.`
+    : `We sent a code by SMS to the number saved for ${login.email}. It works for 5 minutes.`;
+
+  const wait = () => countdown(login.resendAt, left => {
+    $("resend").disabled = left > 0;
+    $("resend").textContent = left ? `Send a new code in ${left} s` : "Send a new code";
+  });
+  wait();
+
+  $("resend").addEventListener("click", async () => {
+    const ok = await busy($("resend"), () => api(`/users/auth/resend-otp/${login.channel}`, { method: "POST", auth: false, json: { email_id: login.email } }));
+    if (!ok) return;
+    toast("A new code is on its way.");
+    login.resendAt = Date.now() + 60000;
+    store.set("login", login);
+    wait();
+  });
+
+  onSubmit($("form"), async () => {
+    const form = new URLSearchParams({ username: login.email, password: $("otp").value });
+    session.save(await api("/users/auth/verify-otp", { method: "POST", auth: false, form }));
+    store.drop("login");
+    // Only a page of this site may be opened after login
+    const next = session.user.role_name === "User" && /^\/(users|events)\/[\w-]+(\?[\w=&-]*)?$/.test(login.next || "") ? login.next : home();
+    location.replace(next);
+  });
+}
+</script>
+</body>
+</html>

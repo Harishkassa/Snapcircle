@@ -1,0 +1,52 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Profile – SnapCircle</title>
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="/ui/css/style.css">
+</head>
+<body>
+<main class="narrow">
+<h1>Profile</h1>
+<section class="card">
+  <p><strong id="name"></strong><br><span id="email" class="mute"></span></p>
+  <button class="plain" id="out">Log out</button>
+</section>
+<div id="own" hidden>
+  <form class="card" id="form">
+    <h2>Change username</h2>
+    <label>New username <span class="mute small">8 to 15 letters, numbers or _</span>
+      <input id="username" required minlength="8" maxlength="15" pattern="[a-zA-Z0-9_]+" autocomplete="off"></label>
+    <button>Save username</button>
+  </form>
+  <section class="card">
+    <h2>Face photo</h2>
+    <p>Scan your face again if photos of you are being missed.</p>
+    <a class="btn plain" href="/users/face-capture?mode=update">Update face photo</a>
+  </section>
+</div>
+</main>
+<script type="module">
+import { $, api, busy, logout, onSubmit, session, start, toast } from "/ui/js/api.js";
+
+const me = await start();
+$("name").textContent = me.username;
+$("out").addEventListener("click", () => busy($("out"), logout));
+if (me.role_name === "Admin") $("email").textContent = "Administrator";
+else {
+  $("own").hidden = false;
+  api("/users/" + me.user_id).then(u => { $("name").textContent = u.username; $("email").textContent = u.email_id; }, e => toast(e.message, true));
+}
+onSubmit($("form"), async () => {
+  const name = $("username").value;
+  await api(`/users/${me.user_id}?new_username=${encodeURIComponent(name)}`, { method: "PUT" });
+  session.rename(name);
+  $("name").textContent = $("whoami").textContent = name;
+  $("form").reset();
+  toast("Username changed.");
+});
+</script>
+</body>
+</html>

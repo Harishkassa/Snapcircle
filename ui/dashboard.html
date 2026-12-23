@@ -1,0 +1,74 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Dashboard – SnapCircle</title>
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="/ui/css/style.css">
+</head>
+<body>
+<main>
+<div class="row between" style="margin-bottom:16px">
+  <h1 style="margin:0">Your events</h1>
+  <a class="btn" href="/events/new">Create event</a>
+</div>
+<form class="card" id="join">
+  <h2>Join an event</h2>
+  <label>Event code <input id="code" required placeholder="abcd-efgh-ijkl" pattern="[a-z]{4}-[a-z]{4}-[a-z]{4}" maxlength="14" autocapitalize="none" autocomplete="off" spellcheck="false"></label>
+  <button>Join</button>
+</form>
+<p id="state" class="mute" role="status">Loading your events…</p>
+<div class="cards" id="events"></div>
+<div class="row" style="margin-top:16px"><button class="plain" id="more" hidden>Show more</button><a href="/users/matched-photos">See all my photos</a></div>
+</main>
+<script type="module">
+import { $, api, busy, el, onSubmit, start, toast } from "/ui/js/api.js";
+
+const me = await start({ role: "User" });
+const PAGE = 20;
+let shown = 0;
+
+// /events/joined has no event id, so the id is looked up by name and matched by the event's own code
+async function open(event) {
+  const found = await api("/events/search?event_name=" + encodeURIComponent(event.event_name));
+  const match = found.find(f => f.code === event.code);
+  if (!match) throw new Error("This event could not be opened: too many of your events have a similar name.");
+  location.href = "/events/" + match.event_id;
+}
+
+function card(event) {
+  const button = el("button", { className: "plain", textContent: "Open" });
+  button.addEventListener("click", () => busy(button, () => open(event)));
+  return el("div", { className: "card" },
+    el("div", { className: "row between" }, el("h2", { textContent: event.event_name }),
+      event.organizer_id === me.user_id && el("span", { className: "tag", textContent: "Organizer" })),
+    el("p", {}, el("code", { textContent: event.code })), button);
+}
+
+async function load(reset) {
+  if (reset) { shown = 0; $("events").replaceChildren(); }
+  const list = await api(`/events/joined?skip=${shown}&limit=${PAGE}`);
+  $("events").append(...list.map(card));
+  shown += list.length;
+  $("more").hidden = list.length < PAGE;
+  $("state").hidden = shown > 0;
+  $("state").textContent = "No events yet. Join one with a code, or create your own.";
+}
+
+$("code").addEventListener("input", () => { $("code").value = $("code").value.toLowerCase().trimStart(); });
+onSubmit($("join"), async () => {
+  try {
+    await api("/events/join", { method: "POST", json: { event_code: $("code").value } });
+  } catch (e) {
+    throw e.status === 409 ? new Error("You are already in this event.") : e;
+  }
+  $("code").value = "";
+  toast("You joined the event.");
+  await load(true);
+});
+$("more").addEventListener("click", () => busy($("more"), () => load()));
+load().catch(e => { $("state").textContent = e.message; });
+</script>
+</body>
+</html>

@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Find your event photos – SnapCircle</title>
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="/ui/css/style.css">
+</head>
+<body>
+<main class="narrow">
+<h1>SnapCircle</h1>
+<p>Find the event photos you are in, without scrolling through everyone else's.</p>
+<div class="card">
+  <ol>
+    <li>Scan your face once when you register.</li>
+    <li>Join an event with the code from its organizer.</li>
+    <li>When photos are uploaded, the ones with your face appear in your gallery.</li>
+  </ol>
+  <div class="row">
+    <a class="btn" href="/users/face-capture">Register</a>
+    <a class="btn plain" href="/users/login">Log in</a>
+  </div>
+</div>
+</main>
+<script type="module">
+import { session, home } from "/ui/js/api.js";
+if (session.user) location.replace(home());
+</script>
+</body>
+</html>

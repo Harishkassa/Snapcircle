@@ -1,0 +1,128 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Face scan – SnapCircle</title>
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="/ui/css/style.css">
+</head>
+<body>
+<main class="narrow">
+<h1 id="title">Scan your face</h1>
+<p id="intro">This is step 1 of registering. Your face is used to find you in event photos.</p>
+<div class="card">
+  <div class="cam" id="cam"><video id="video" autoplay playsinline muted></video></div>
+  <p class="say" id="say" role="status">Press start, then look at the camera.</p>
+  <progress id="bar" max="1" value="0" aria-label="Scan progress"></progress>
+  <button class="wide" id="go">Start camera</button>
+</div>
+<p class="mute small">Sit facing a light, about an arm's length away, and keep still.</p>
+</main>
+<script type="module">
+import { $, api, start, store, goWith } from "/ui/js/api.js";
+
+const update = new URLSearchParams(location.search).get("mode") === "update";
+if (update) {
+  await start({ role: "User" });
+  $("title").textContent = "Update your face photo";
+  $("intro").textContent = "The new scan replaces your current one. It is used for photos uploaded from now on.";
+}
+
+const WORDS = {
+  no_face: "I can't see a face. Look at the camera.",
+  no_confident_face: "I can't see your face clearly. Face the light.",
+  move_closer: "Move a little closer.",
+  too_blurry: "Too blurry. Hold still.",
+  verifying: "Good. Keep still…",
+};
+const GAP = 300;           // at least this long between two frames
+const canvas = document.createElement("canvas");
+let stream, socket, sentAt = 0, slow, lastError = "";
+
+const say = (text, bad = false) => { $("say").textContent = text; $("say").classList.toggle("bad", bad); };
+
+function stop() {
+  clearTimeout(slow);
+  stream?.getTracks().forEach(t => t.stop());
+  stream = null;
+  if (socket) { socket.onclose = null; socket.close(); socket = null; }
+}
+
+function fail(text) {
+  stop();
+  say(text, true);
+  $("cam").classList.remove("good");
+  $("bar").value = 0;
+  $("go").textContent = "Try again";
+  $("go").hidden = false;
+}
+
+// The server checks one frame at a time, so the next one goes out only after its answer.
+// Sending on a fixed clock would leave it working through old pictures.
+function sendFrame() {
+  if (socket?.readyState !== WebSocket.OPEN) return;
+  const scale = Math.min(1, 1280 / Math.max($("video").videoWidth, $("video").videoHeight));
+  canvas.width = $("video").videoWidth * scale;
+  canvas.height = $("video").videoHeight * scale;
+  canvas.getContext("2d").drawImage($("video"), 0, 0, canvas.width, canvas.height);
+  socket.send(JSON.stringify({ frame: canvas.toDataURL("image/jpeg", 0.9).split(",")[1] }));
+  sentAt = Date.now();
+  clearTimeout(slow);
+  slow = setTimeout(() => say("Still checking. The first scan can take up to a minute…"), 6000);
+}
+
+async function done(msg) {
+  stop();
+  $("cam").classList.add("good");
+  $("bar").value = 1;
+  if (!update) {
+    store.set("face", { id: msg.temp_face_id, until: Date.now() + msg.expires_in * 1000 });
+    location.href = "/users/register";
+    return;
+  }
+  say("Saving your new photo…");
+  try {
+    await api("/users/profile-photo", { method: "PUT", json: { temp_face_id: msg.temp_face_id } });
+    goWith("Your face photo is updated.", "/users/profile");
+  } catch (e) {
+    fail(e.message);
+  }
+}
+
+function onMessage(event) {
+  const msg = JSON.parse(event.data);
+  clearTimeout(slow);
+  if (msg.status === "success") return done(msg);
+  $("cam").classList.toggle("good", msg.status === "verifying");
+  $("bar").value = msg.progress ?? 0;
+  lastError = msg.status === "error" ? msg.message : "";
+  say(lastError || WORDS[msg.status] || "Checking…", !!lastError);
+  if (msg.progress >= 1) return;   // the "success" message follows
+  setTimeout(sendFrame, Math.max(0, GAP - (Date.now() - sentAt)));
+}
+
+$("go").addEventListener("click", async () => {
+  $("go").hidden = true;
+  lastError = "";
+  if (!navigator.mediaDevices) return fail("The camera works only over HTTPS or on localhost.");
+  say("Starting the camera…");
+  try {
+    stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: "user", width: { ideal: 1280 }, height: { ideal: 720 } }, audio: false });
+    $("video").srcObject = stream;
+    await $("video").play();
+  } catch (e) {
+    return fail(e.name === "NotAllowedError" ? "Camera access was blocked. Allow it in the browser and try again."
+      : "The camera could not start. Close other apps that use it and try again.");
+  }
+  $("cam").style.setProperty("--r", $("video").videoWidth / $("video").videoHeight);
+  say("Look at the camera…");
+  socket = new WebSocket(`${location.protocol === "https:" ? "wss" : "ws"}://${location.host}/api/v1/face_capture/ws/face-capture`);
+  socket.onopen = sendFrame;
+  socket.onmessage = onMessage;
+  socket.onclose = () => fail(lastError || "The connection closed. Please try again in a minute.");
+});
+addEventListener("pagehide", stop);
+</script>
+</body>
+</html>
