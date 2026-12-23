@@ -321,6 +321,8 @@ class UserService:
             # Someone is replaying an old token => likely theft.
             # Kill every token in this family, forcing full re-login.
             await self.repo.revoke_token_family(family_id=record.family_id)
+            # Save it now: get_db rolls back everything unsaved when the 401 below is raised.
+            await self.repo.db.commit()
             raise HTTPException(401, "Refresh token reuse detected — all sessions revoked")
         
         if record.expires_at < datetime.now(timezone.utc):
