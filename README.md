@@ -5,7 +5,7 @@ SnapCircle is a FastAPI backend for sharing event photos. Each user registers wi
 ## Status
 
 - Runs end to end with Docker Compose on one computer: face capture from a webcam, registration, OTP login, events, photo matching, download and logout were all tested on the real stack.
-- 88 automated tests, run against a real PostgreSQL database.
+- 89 automated tests, run against a real PostgreSQL database.
 - Face matching was measured on 40 people: 118 of 120 right matches, no wrong ones.
 - Not deployed to a server yet. HTTPS and a server setup are the next steps.
 
