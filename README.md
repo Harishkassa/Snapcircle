@@ -44,16 +44,38 @@ Request flow: **router → service → repository**, wired with FastAPI `Depends
 
 ## Run with Docker
 
+**1. Get the code**
+
+```bash
+git clone https://github.com/Harishkassa/Snapcircle.git
+cd Snapcircle
+```
+
+**2. Download the face models** (about 400 MB; they are not in this repository or in the Docker images)
+
+```bash
+curl -L -o buffalo_l.zip https://github.com/deepinsight/insightface/releases/download/v0.7/buffalo_l.zip
+unzip buffalo_l.zip -d buffalo_l
+rm buffalo_l.zip
+mkdir -p deepface_weights
+curl -L -o deepface_weights/retinaface.h5 https://github.com/serengil/deepface_models/releases/download/v1.0/retinaface.h5
+```
+
+The `.onnx` files must be directly inside `buffalo_l/`. InsightFace shares its models for non-commercial research use only.
+
+**3. Fill in the settings and start**
+
 ```bash
 cp .env.example .env              # then fill in real values
 docker build -f Docker/Dockerfile.base -t my-base-image:latest .
 docker compose up --build
 ```
 
-- API: http://localhost:8000. Docs: http://localhost:8000/docs
+- Web pages: http://localhost:8000. Start with **Register**, which needs a camera.
+- API: http://localhost:8000/api/v1. Docs: http://localhost:8000/docs
 - Health: `GET /health` returns 200 when PostgreSQL and Redis both answer, otherwise 503.
 - Services: `app` (FastAPI), `worker` (Celery), `db` (PostgreSQL), `cache` (Redis).
-- The InsightFace `buffalo_l` model folder is mounted from `./buffalo_l`.
+- The model folders `./buffalo_l` and `./deepface_weights` are mounted into the app and the worker.
 
 Database migrations:
 
@@ -66,6 +88,10 @@ docker compose run --rm --no-deps app alembic upgrade head
 - Alembic is in the image from this version on, so rebuild the base image first if yours is older.
 
 PostgreSQL and Redis are published on this computer only: `localhost:5434` and `localhost:6379`.
+
+### Images on Docker Hub
+
+After every merge to `main` that passes the tests, GitHub Actions builds two images and pushes them to Docker Hub: `myapp-api` and `myapp-worker`, tagged `latest` and with the commit id. They are meant for a server. They hold the code and libraries only, so they also need `.env`, PostgreSQL, Redis and the face models. `docker-compose.yaml` builds from the code and does not use them.
 
 ## Tests
 
