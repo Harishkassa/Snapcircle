@@ -54,6 +54,7 @@ class RedisConnection:
         try:
             hashed_otp = OtpManager.hash_otp(otp)
             await self.redis_client.setex(f"otp:{channel}:{email_id}", settings.OTP_EXPIRE_SECONDS, hashed_otp)
+            await self.redis_client.delete(f"otp_tries:{channel}:{email_id}")   # a new OTP starts with all its tries
             logger.debug(f"OTP stored for {email_id} via {channel}, expires in 300s")
         except CustomBaseException:
             raise
@@ -80,8 +81,15 @@ class RedisConnection:
                 logger.info("Otp is expired or not available")
                 raise OTPExpiredException("OTP expired or not found!")
             
+            tries = await self._count_otp_try(email, channel)
+            if tries > settings.OTP_MAX_TRIES:
+                raise OTPExpiredException("OTP expired or not found!")
+
             is_valid = OtpManager.verify_otp(otp, hashed_otp)
             if not is_valid:
+                if tries >= settings.OTP_MAX_TRIES:
+                    logger.warning(f"OTP deleted after {tries} wrong tries via {channel}")
+                    await self.redis_client.delete(f"otp:{channel}:{email}")
                 raise InvalidOTPException("Invalid OTP provided")
             
             # Delete only the channel key that actually matched
@@ -95,6 +103,14 @@ class RedisConnection:
             logger.error(f"Redis connection failed error: {str(e)}", exc_info=True)
             raise RedisConnectionException()
         
+    # Counts tries per account, so changing the IP address gives no extra guesses.
+    # Counted before the check: requests sent at the same moment can't share one try.
+    async def _count_otp_try(self, email: str, channel: str) -> int:
+        key = f"otp_tries:{channel}:{email}"
+        tries = await self.redis_client.incr(key)
+        await self.redis_client.expire(key, settings.OTP_EXPIRE_SECONDS)
+        return tries
+
     async def save_otp_with_rate_limit(self, email_id : str, new_otp : str, channel: str = "email"):
         try:
             lock_acquired = await self.redis_client.set(f"otp_lock:{channel}:{email_id}", "1", nx=True, ex=settings.OTP_LOCK_SECONDS)

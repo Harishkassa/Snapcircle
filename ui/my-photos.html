@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>My photos – SnapCircle</title>
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="/ui/css/style.css">
+</head>
+<body>
+<main>
+<h1>My photos</h1>
+<p class="mute" id="state" role="status">Looking for your photos…</p>
+<div class="grid" id="grid"></div>
+</main>
+<script type="module">
+import { $, myPhotos, photoGrid, start } from "/ui/js/api.js";
+
+await start({ role: "User" });
+try {
+  const count = photoGrid($("grid"))(await myPhotos());
+  $("state").textContent = count ? `${count} ${count === 1 ? "photo" : "photos"} with your face, from all your events.`
+    : "No photos yet. They appear here after an organizer uploads photos you are in.";
+} catch (e) {
+  $("state").textContent = e.message;
+}
+</script>
+</body>
+</html>

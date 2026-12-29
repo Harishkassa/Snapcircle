@@ -1,0 +1,162 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Event – SnapCircle</title>
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="/ui/css/style.css">
+</head>
+<body>
+<main>
+<p id="state" role="status" class="mute">Loading the event…</p>
+<div id="page" hidden>
+  <h1 id="name"></h1>
+  <p class="mute" id="when"></p>
+  <div class="two" id="tools" hidden>
+    <div>
+      <section class="card">
+        <h2>Invite people</h2>
+        <p>Anyone with this code can join.</p>
+        <div class="row"><code id="code" style="font-size:20px"></code><button class="plain" id="copy">Copy code</button></div>
+      </section>
+      <form class="card" id="upload">
+        <h2>Upload photos</h2>
+        <label>Photos <span class="mute small">JPEG or PNG, up to 5 MB each</span>
+          <input name="uploaded_photo_file" id="files" type="file" accept="image/jpeg,image/png" multiple required></label>
+        <div class="thumbs" id="thumbs"></div>
+        <button>Upload</button>
+      </form>
+    </div>
+    <section class="card">
+      <h2>Participants</h2>
+      <ul class="list" id="people"></ul>
+      <button class="plain" id="more" hidden>Show more</button>
+    </section>
+  </div>
+  <h2>Photos you are in</h2>
+  <p class="note" id="working" role="status" hidden></p>
+  <p class="mute" id="none" hidden></p>
+  <div class="grid" id="grid"></div>
+</div>
+</main>
+<script type="module">
+import { $, api, busy, clock, el, myPhotos, onSubmit, photoGrid, previews, start, toast } from "/ui/js/api.js";
+
+const me = await start({ role: "User" });
+const id = location.pathname.split("/").pop();
+const PAGE = 25;
+let event, coOrganizers, people = 0;
+
+/* photos */
+const addPhotos = photoGrid($("grid"));
+async function loadPhotos() {
+  const count = addPhotos((await myPhotos()).filter(p => p.event_id === id));
+  $("none").hidden = count > 0;
+  $("none").textContent = "No photos with your face yet.";
+  return count;
+}
+
+// The backend can't say when matching is finished, so the gallery is checked every 5 seconds for 2 minutes
+let polling;
+function watch() {
+  clearInterval(polling);
+  const end = Date.now() + 120000;
+  const before = $("grid").children.length;
+  const tick = async () => {
+    const left = Math.ceil((end - Date.now()) / 1000);
+    const count = await loadPhotos().catch(() => $("grid").children.length);
+    const found = count - before;
+    const news = found > 0 ? ` ${found} new with your face so far.` : "";
+    if (left > 0) $("working").textContent = `Processing faces…${news} Checking for ${clock(left)} more.`;
+    else {
+      clearInterval(polling);
+      $("working").textContent = `Stopped checking.${news} Large uploads can take longer: reload this page later.`;
+    }
+  };
+  $("working").hidden = false;
+  $("working").textContent = "Processing faces…";
+  polling = setInterval(tick, 5000);
+}
+
+/* organizer tools */
+function person(row) {
+  const name = el("span", { textContent: "…" });
+  api("/users/" + row.user_id).then(u => { name.textContent = u.username; }, () => { name.textContent = "Unknown user"; });
+  const li = el("li", {}, name);
+  const tag = text => li.append(el("span", { className: "tag", textContent: text }));
+  const action = (text, method, path, message, after, cls = "plain") => {
+    const b = el("button", { className: cls, textContent: text });
+    b.addEventListener("click", () => {
+      if (cls === "danger" && !confirm(`Remove ${name.textContent} from this event?`)) return;
+      busy(b, async () => {
+        await api(`/events/${id}/${path}/${row.user_id}`, { method });
+        toast(message(name.textContent));
+        after();
+      });
+    });
+    li.append(b);
+  };
+  const redraw = () => li.replaceWith(person(row));
+
+  if (row.user_id === me.user_id) tag("You");
+  if (row.user_id === event.organizer_id) tag("Organizer");
+  else if (coOrganizers.has(row.user_id)) {
+    tag("Co-organizer");
+    if (me.user_id === event.organizer_id) {
+      action("Undo co-organizer", "DELETE", "co-organizers", n => `${n} is no longer a co-organizer.`, () => { coOrganizers.delete(row.user_id); redraw(); });
+    }
+  } else {
+    if (me.user_id === event.organizer_id) {
+      action("Make co-organizer", "POST", "participants", n => `${n} is now a co-organizer.`, () => { coOrganizers.add(row.user_id); redraw(); });
+    }
+    action("Remove", "DELETE", "participants", n => `${n} was removed.`, () => { li.remove(); people--; }, "danger");
+  }
+  return li;
+}
+
+async function loadPeople() {
+  const rows = await api(`/events/${id}/participants?skip=${people}&limit=${PAGE}`);
+  $("people").append(...rows.map(person));
+  people += rows.length;
+  $("more").hidden = rows.length < PAGE;
+}
+
+function showTools() {
+  $("tools").hidden = false;
+  $("code").textContent = event.code;
+  loadPeople().catch(e => toast(e.message, true));
+}
+
+$("copy").addEventListener("click", async () => {
+  try { await navigator.clipboard.writeText(event.code); toast("Code copied."); }
+  catch { getSelection().selectAllChildren($("code")); toast("Press Ctrl+C to copy the selected code."); }
+});
+$("more").addEventListener("click", () => busy($("more"), loadPeople));
+previews($("files"), $("thumbs"));
+onSubmit($("upload"), async () => {
+  await api(`/events/${id}/photos`, { method: "POST", form: new FormData($("upload")) });
+  toast("Photos uploaded.");
+  $("upload").reset();
+  $("thumbs").replaceChildren();
+  watch();
+});
+
+try {
+  event = await api("/events/" + encodeURIComponent(id));
+  document.title = event.event_name + " – SnapCircle";
+  $("name").textContent = event.event_name;
+  $("when").textContent = `${event.location} · ${new Date(event.date).toLocaleString([], { dateStyle: "medium", timeStyle: "short" })}`;
+  $("state").hidden = true;
+  $("page").hidden = false;
+  coOrganizers = new Set(event.co_organizer_ids);
+  // Members see only their own photos; the backend checks every action as well
+  if (event.organizer_id === me.user_id || coOrganizers.has(me.user_id)) showTools();
+  await loadPhotos();
+} catch (e) {
+  if ($("page").hidden) $("state").textContent = e.message;
+  else { $("none").hidden = false; $("none").textContent = e.message; }
+}
+</script>
+</body>
+</html>

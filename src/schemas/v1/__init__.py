@@ -15,7 +15,7 @@ from src.schemas.v1.user.respone import UserResponse, PublicUserResponse, LoginR
 from src.schemas.v1.user.create import UserCreate
 from src.schemas.v1.user.login import LoginRequest, OtpVerification, ResendOtpTemp
 from src.schemas.v1.event.base import EventBase, EventPhotosBase
-from src.schemas.v1.event.response import EventResponse, EventPhotosResponse, JoinedEventsResponse, EventParticipantResponse
+from src.schemas.v1.event.response import EventResponse, EventDetailResponse, EventPhotosResponse, JoinedEventsResponse, EventParticipantResponse
 from src.schemas.v1.user.update import UserUpdate, UpdateProfilePhoto, UserUpdatePassword
 from src.schemas.v1.event.create import EventCreate, EventJoin
 from src.schemas.v1.event.update import EventUpdate

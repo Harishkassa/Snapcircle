@@ -5,7 +5,7 @@ SnapCircle is a FastAPI backend for sharing event photos. Each user registers wi
 ## Status
 
 - Runs end to end with Docker Compose on one computer: face capture from a webcam, registration, OTP login, events, photo matching, download and logout were all tested on the real stack.
-- 89 automated tests, run against a real PostgreSQL database.
+- 99 automated tests, run against a real PostgreSQL database.
 - Face matching was measured on 40 people: 118 of 120 right matches, no wrong ones.
 - Not deployed to a server yet. HTTPS and a server setup are the next steps.
 
@@ -94,11 +94,12 @@ All routes are under `/api/v1`. The running app lists every route with its body 
 | Auth | `/users/auth/login/email-otp`, `/users/auth/login/mobile-otp`, `/users/auth/verify-otp`, `/users/auth/refresh`, `/users/auth/resend-otp/*`, `/users/logout`, `/users/forgot-password`, `/users/reset-password` |
 | Events | create, get, update, delete, join by code, joined events |
 | Members | list participants, add/remove co-organizer, remove participant, organizer step-down |
-| Photos | upload event photos (organizer or co-organizer), download one photo (organizer, co-organizer, or a member who is in it) |
+| Photos | upload event photos (organizer or co-organizer), download one photo or its thumbnail (organizer, co-organizer, or a member who is in it) |
 
 ## Security notes
 
 - Passwords are hashed with bcrypt, OTPs are stored hashed in Redis with a TTL, and refresh tokens are stored as SHA-256 hashes.
+- An OTP is deleted after 5 wrong tries on the account, from any IP address (`OTP_MAX_TRIES`). A resent OTP starts again with 5.
 - Users can only change their own account, and see only the username of others. Only members can view an event. Only the organizer can edit or delete it.
 - Login, forgot-password, resend-OTP and reset-password give the same answer for unknown and known emails.
 - The refresh cookie is `httpOnly`, `SameSite=strict` and `Secure` (configurable with `COOKIE_SECURE`).

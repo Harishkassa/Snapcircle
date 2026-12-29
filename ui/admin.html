@@ -1,0 +1,55 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Admin – SnapCircle</title>
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="/ui/css/style.css">
+</head>
+<body>
+<main>
+<h1>Admin</h1>
+<section class="card" id="users"><h2>Users</h2></section>
+<section class="card" id="events"><h2>Events</h2></section>
+</main>
+<script type="module">
+import { $, api, busy, el, start } from "/ui/js/api.js";
+
+await start({ role: "Admin" });
+const PAGE = 20;
+
+function table(box, path, columns) {
+  let skip = 0;
+  const body = el("tbody");
+  const note = el("span", { className: "mute small", role: "status" });
+  const back = el("button", { className: "plain", textContent: "Previous", disabled: true });
+  const next = el("button", { className: "plain", textContent: "Next", disabled: true });
+  box.append(
+    el("div", { className: "scroll" }, el("table", {},
+      el("thead", {}, el("tr", {}, ...columns.map(([title]) => el("th", { textContent: title })))), body)),
+    el("div", { className: "row", style: "margin-top:12px" }, back, next, note));
+
+  async function load(from) {
+    const rows = await api(`${path}?skip=${from}&limit=${PAGE + 1}`);   // one extra row tells if there is a next page
+    const page = rows.slice(0, PAGE);
+    skip = from;
+    body.replaceChildren(...page.map(r => el("tr", {}, ...columns.map(([, value]) => el("td", { textContent: value(r) })))));
+    note.textContent = page.length ? `${skip + 1} to ${skip + page.length}` : "Nothing here.";
+    return rows.length > PAGE;
+  }
+  async function go(button, from) {
+    let more = false;
+    const ok = await busy(button, async () => { more = await load(from); });
+    if (ok) { back.disabled = skip === 0; next.disabled = !more; }
+  }
+  back.addEventListener("click", () => go(back, skip - PAGE));
+  next.addEventListener("click", () => go(next, skip + PAGE));
+  go(next, 0);
+}
+
+table($("users"), "/users/", [["Username", r => r.username], ["Email", r => r.email_id], ["Mobile", r => r.mobile_number], ["Role", r => r.role_name]]);
+table($("events"), "/events/", [["Name", r => r.event_name], ["Location", r => r.location], ["Date", r => new Date(r.date).toLocaleDateString()], ["Code", r => r.code]]);
+</script>
+</body>
+</html>

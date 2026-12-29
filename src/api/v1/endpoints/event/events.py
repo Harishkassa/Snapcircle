@@ -11,6 +11,7 @@ from src.utils import limiter
 from src.schemas.v1 import (
     EventCreate,
     EventResponse,
+    EventDetailResponse,
     EventUpdate
 )
 
@@ -73,7 +74,7 @@ async def search_event_by_name(
 
 
 # Returns details of a single event by ID
-@router.get("/{event_id}", response_model=EventResponse,
+@router.get("/{event_id}", response_model=EventDetailResponse,
             response_description="Returns Event Details",
             response_class=JSONResponse)
 
@@ -92,7 +93,9 @@ async def get_event(
     if not await service.is_event_member(event_id=event_id, user_id=current_user.user_id):
         raise HTTPException(status_code=403, detail="Only event members can view this event")
 
-    return event
+    response = EventDetailResponse.model_validate(event)
+    response.co_organizer_ids = await service.get_co_organizer_ids(event_id)
+    return response
 
 
 # Updates details of an existing event

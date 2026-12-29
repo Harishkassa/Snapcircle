@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Create event – SnapCircle</title>
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="/ui/css/style.css">
+</head>
+<body>
+<main class="narrow">
+<h1>Create an event</h1>
+<form class="card" id="form">
+  <label>Event name <span class="mute small">letters and spaces, up to 30</span>
+    <input name="event_name" required maxlength="30" pattern="[A-Za-z ]*[A-Za-z][A-Za-z ]*"></label>
+  <label>Location <span class="mute small">letters and spaces</span>
+    <input name="location" required maxlength="100" pattern="[A-Za-z ]*[A-Za-z][A-Za-z ]*"></label>
+  <label>Date and time <input name="date" type="datetime-local" required></label>
+  <label>Description <span class="mute small">5 to 500 characters</span>
+    <textarea name="description" required minlength="5" maxlength="500"></textarea></label>
+  <label>Group photo <span class="mute small">JPEG or PNG, up to 5 MB</span>
+    <input name="uploaded_file" id="photo" type="file" accept="image/jpeg,image/png" required></label>
+  <div id="preview"></div>
+  <button class="wide">Create event</button>
+</form>
+</main>
+<script type="module">
+import { $, api, goWith, onSubmit, previews, start } from "/ui/js/api.js";
+
+await start({ role: "User" });
+previews($("photo"), $("preview"), "preview");
+onSubmit($("form"), async () => {
+  const event = await api("/events/", { method: "POST", form: new FormData($("form")) });
+  goWith("Event created. Share its code to invite people.", "/events/" + event.event_id);
+});
+</script>
+</body>
+</html>

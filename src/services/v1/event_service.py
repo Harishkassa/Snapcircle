@@ -20,7 +20,7 @@ from src.models import (
     GroupPhoto, 
     EventParticipant, 
 )
-from src.utils import GenerateEventCode, MIN_CONFIDENCE, MATCH_THRESHOLD, find_best_match
+from src.utils import GenerateEventCode, MIN_CONFIDENCE, MATCH_THRESHOLD, find_best_match, make_thumbnail
 
 from src.services.v1.face_service import crop_face
 from src.services.v1.multiple_face_embed_service import dispatch_batch_photo_tasks
@@ -152,6 +152,10 @@ class EventService:
     async def is_event_member(self, event_id: UUID, user_id: UUID) -> bool:
         participant = await self.ep_read_repo.get_event_participant_by_id(participant_id=user_id, event_id=event_id)
         return participant is not None
+
+    # User ids of the event's co-organizers, oldest first; empty when there are none
+    async def get_co_organizer_ids(self, event_id: UUID) -> list[UUID]:
+        return await self.ep_read_repo.get_co_organizer_of_event_by_id(event_id=event_id) or []
 
     # Removes a regular participant; organizer/co-organizer initiating this action is validated first
     async def remove_participant_by_organizer_and_co_org(self, user_id : UUID, event_id : UUID, participant_id : UUID):
@@ -334,7 +338,7 @@ class EventService:
 
     # Returns the file path of one event photo if this user may see it: the organizer and co-organizers
     # see every photo, other members only the photos their own face was matched in
-    async def get_photo_file(self, event_id: UUID, event_photo_id: UUID, user_id: UUID) -> str:
+    async def get_photo_file(self, event_id: UUID, event_photo_id: UUID, user_id: UUID, thumbnail: bool = False) -> str:
 
         event = await self.event_repo.get_event_by_id(event_id)   # 404 if missing
         if not await self.is_event_member(event_id=event_id, user_id=user_id):
@@ -354,7 +358,19 @@ class EventService:
         if not os.path.isfile(file_path):
             logger.error(f"File of event photo {event_photo_id} is missing on disk")
             raise EventPhotoNotFoundException()
-        return file_path
+        return await self._get_thumbnail_file(file_path) if thumbnail else file_path
+
+    # The small copy is made the first time someone asks for it, then reused
+    async def _get_thumbnail_file(self, file_path: str) -> str:
+        name = os.path.splitext(os.path.basename(file_path))[0] + ".jpg"
+        thumbnail_path = os.path.join(ALBUM_DIR, "thumbnails", name)
+        if not os.path.isfile(thumbnail_path):
+            try:
+                await run_in_threadpool(make_thumbnail, file_path, thumbnail_path)
+            except (OSError, ValueError, Image.DecompressionBombError) as e:
+                logger.warning(f"No thumbnail for {file_path}, sending the original: {e}")
+                return file_path
+        return thumbnail_path
 
     # Saves all uploaded photos to disk, then dispatches async processing (face detection/matching) via Celery
     async def upload_multi_event_photos(self, user_id, uploaded_event_photos, event_id):

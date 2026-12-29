@@ -63,6 +63,7 @@ class Settings(BaseSettings):
     # Otp expiration and lock
     OTP_EXPIRE_SECONDS: int
     OTP_LOCK_SECONDS: int
+    OTP_MAX_TRIES: int = 5   # wrong codes allowed per account before the OTP is deleted
 
     # Blacklisted token
     ACCESS_TOKEN_EXPIRES_MINUTES: int

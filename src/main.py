@@ -3,10 +3,12 @@ from src import *
 from slowapi import _rate_limit_exceeded_handler
 import logging
 from fastapi.responses import JSONResponse
+from fastapi.staticfiles import StaticFiles
 from sqlalchemy import text
 
 # internal imports
 from src.api.v1.router import router as v1_router
+from src.web.router import router as web_router
 from src.exception import register_exception_handlers
 from src.db import db, Base, redisconnection
 from src.core.logger import setup_logging
@@ -43,6 +45,10 @@ setup_logging()
 register_exception_handlers(app=app)
 
 app.include_router(v1_router, prefix="/api/v1")
+
+# Web pages; their css and js files are served from /ui
+app.include_router(web_router)
+app.mount("/ui", StaticFiles(directory="ui"), name="ui")
 
 # --- Health Check ---
 

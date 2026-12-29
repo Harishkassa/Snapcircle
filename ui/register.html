@@ -1,0 +1,70 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Register – SnapCircle</title>
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="/ui/css/style.css">
+</head>
+<body>
+<main class="narrow">
+<h1>Create your account</h1>
+<p class="note" id="face" role="status"></p>
+<form class="card" id="form">
+  <label>Username <span class="mute small">8 to 15 letters, numbers or _</span>
+    <input name="username" required minlength="8" maxlength="15" pattern="[a-zA-Z0-9_]+" autocomplete="username"></label>
+  <label>Email <input name="email_id" type="email" required autocomplete="email"></label>
+  <label>Mobile number <span class="mute small">10 digits</span>
+    <input name="mobile_number" type="tel" inputmode="numeric" required pattern="[0-9]{10}" maxlength="10" autocomplete="tel-national"></label>
+  <label>Gender
+    <select name="gender" required><option value="">Choose</option><option>Male</option><option>Female</option><option>Other</option></select></label>
+  <label>Password <input name="password" id="password" type="password" required autocomplete="new-password"></label>
+  <ul class="rules" id="rules"></ul>
+  <button class="wide" id="send">Create account</button>
+</form>
+<p>Already registered? <a href="/users/login">Log in</a></p>
+</main>
+<script type="module">
+import { $, api, clock, countdown, el, goWith, onSubmit, passwordRules, store } from "/ui/js/api.js";
+
+const form = $("form");
+const again = text => {
+  store.drop("face");
+  $("send").disabled = true;
+  $("face").replaceChildren(text + " ", el("a", { href: "/users/face-capture", textContent: "Scan your face" }));
+};
+
+// Everything except the password survives a second face scan
+const draft = store.get("draft") || {};
+for (const [name, value] of Object.entries(draft)) form.elements[name].value = value;
+form.addEventListener("input", () => {
+  const { password, ...rest } = Object.fromEntries(new FormData(form));
+  store.set("draft", rest);
+});
+passwordRules($("password"), $("rules"));
+
+const face = store.get("face");
+if (!face) again("You need a face scan first.");
+else countdown(face.until, left => {
+  if (left) $("face").textContent = `Face scan done. Finish within ${clock(left)}.`;
+  else again("Your face scan has expired.");
+});
+
+onSubmit(form, async () => {
+  const data = Object.fromEntries(new FormData(form));
+  try {
+    await api("/users/register", { method: "POST", auth: false, json: { ...data, temp_face_id: face.id } });
+  } catch (e) {
+    // The backend uses up the scan before these two failures, so a new one is needed
+    if (e.status === 500 || /face capture/i.test(e.message)) setTimeout(() => again("That face scan can't be used again."));
+    throw e;
+  }
+  store.drop("face");
+  store.drop("draft");
+  store.set("email", data.email_id);
+  goWith("Account created. Log in to continue.", "/users/login");
+});
+</script>
+</body>
+</html>

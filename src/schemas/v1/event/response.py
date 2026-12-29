@@ -18,6 +18,10 @@ class EventResponse(EventBase):
 
     model_config = ConfigDict(from_attributes=True)  # Config to map attributes from ORM
 
+# One event, opened by a member: also says who the co-organizers are
+class EventDetailResponse(EventResponse):
+    co_organizer_ids: list[UUID] = []
+
 # Response schema for event photos
 class EventPhotosResponse(EventPhotosBase):
     event_photo_id: UUID
