@@ -55,6 +55,8 @@ class RedisConnection:
             hashed_otp = OtpManager.hash_otp(otp)
             await self.redis_client.setex(f"otp:{channel}:{email_id}", settings.OTP_EXPIRE_SECONDS, hashed_otp)
             await self.redis_client.delete(f"otp_tries:{channel}:{email_id}")   # a new OTP starts with all its tries
+            other = "mobile" if channel == "email" else "email"
+            await self.redis_client.delete(f"otp:{other}:{email_id}")   # only the newest OTP works, by email or SMS
             logger.debug(f"OTP stored for {email_id} via {channel}, expires in 300s")
         except CustomBaseException:
             raise

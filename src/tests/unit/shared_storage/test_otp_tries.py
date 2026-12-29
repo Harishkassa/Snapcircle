@@ -60,3 +60,13 @@ async def test_guesses_at_the_same_moment_share_one_limit(fake_redis):
     checked = [r for r in results if isinstance(r, InvalidOTPException)]
     assert len(checked) <= settings.OTP_MAX_TRIES
     assert len(checked) + sum(isinstance(r, OTPExpiredException) for r in results) == 20
+
+
+@pytest.mark.parametrize("first, second", [("mobile", "email"), ("email", "mobile")])
+async def test_only_the_newest_otp_works_after_switching_channel(fake_redis, first, second):
+    await redisconnection.store_otp(EMAIL, OTP, first)
+    await redisconnection.store_otp(EMAIL, "654321", second)
+
+    with pytest.raises(InvalidOTPException):
+        await redisconnection.otp_verification_by_email(EMAIL, OTP)
+    assert await redisconnection.otp_verification_by_email(EMAIL, "654321") is True
