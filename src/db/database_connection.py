@@ -12,6 +12,9 @@ logger = logging.getLogger(__name__)
 class Base(DeclarativeBase):
     pass
 
+# The embedding columns need pgvector before their tables are created
+event.listen(Base.metadata, "before_create", DDL("CREATE EXTENSION IF NOT EXISTS vector"))
+
 class DatabaseConnection:
     """
         This helps to intialize the setup of database engine, session for connection and Base class

@@ -7,7 +7,8 @@ class DetectedFace(Base):
     __tablename__ = "detected_faces"
 
     detected_face_id: Mapped[UUID] = mapped_column(primary_key=True, default=uuid6.uuid7)
-    embedding: Mapped[list[float]] = mapped_column(JSONB, nullable=False)
+    # No vector index here: matching a late joiner needs every photo they are in, and an approximate index misses some
+    embedding: Mapped[list[float]] = mapped_column(Vector(EMBEDDING_SIZE), nullable=False)
     matched_user_id: Mapped[UUID | None] = mapped_column(
         ForeignKey("user_register.user_id", ondelete="SET NULL"), nullable=True, index=True
     )

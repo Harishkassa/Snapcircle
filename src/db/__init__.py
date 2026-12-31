@@ -4,7 +4,7 @@ import logging
 from redis.asyncio import Redis, ConnectionPool
 
 # third party imports
-from sqlalchemy import text
+from sqlalchemy import text, event, DDL
 from sqlalchemy.orm import sessionmaker, registry
 from sqlalchemy.ext.asyncio import create_async_engine, AsyncSession, async_sessionmaker
 from sqlalchemy.exc import SQLAlchemyError

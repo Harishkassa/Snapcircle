@@ -54,7 +54,9 @@ services:
       - backend
 
   db:
-    image: postgres:17-alpine
+    build:
+      context: Docker
+      dockerfile: Dockerfile.db   # postgres:17-alpine + pgvector
     container_name: fastapi_postgres
     restart: always
     environment:

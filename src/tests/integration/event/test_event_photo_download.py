@@ -56,7 +56,7 @@ async def test_member_can_download_only_photos_they_are_in(
 
     assert (await get(member, event.event_id, photo.event_photo_id)).status_code == 403
 
-    await fake_event_repo.insert_detected_face(photo.event_photo_id, [0.1, 0.2], member.user_id)
+    await fake_event_repo.insert_detected_face(photo.event_photo_id, [0.1, 0.2] + [0.0] * 510, member.user_id)
     await fake_db_session.commit()
 
     assert (await get(member, event.event_id, photo.event_photo_id)).status_code == 200
@@ -65,7 +65,7 @@ async def test_member_can_download_only_photos_they_are_in(
 async def test_non_member_cannot_download_even_if_matched(
     get, photo, create_test_event, create_test_user_2, fake_event_repo, fake_db_session
 ):
-    await fake_event_repo.insert_detected_face(photo.event_photo_id, [0.1, 0.2], create_test_user_2.user_id)
+    await fake_event_repo.insert_detected_face(photo.event_photo_id, [0.1, 0.2] + [0.0] * 510, create_test_user_2.user_id)
     await fake_db_session.commit()
 
     assert (await get(create_test_user_2, create_test_event.event_id, photo.event_photo_id)).status_code == 403

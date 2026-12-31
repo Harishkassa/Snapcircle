@@ -4,9 +4,10 @@ from sqlalchemy import select
 
 from src.models import DetectedFace, Event, ProfilePhoto
 
-ME = [1.0, 0.0, 0.0]
-ME_IN_PHOTO = [0.9, 0.3, 0.0]
-SOMEONE_ELSE = [0.0, 1.0, 0.0]
+REST = [0.0] * 509   # an embedding has 512 numbers
+ME = [1.0, 0.0, 0.0] + REST
+ME_IN_PHOTO = [0.9, 0.3, 0.0] + REST
+SOMEONE_ELSE = [0.0, 1.0, 0.0] + REST
 
 
 @pytest_asyncio.fixture

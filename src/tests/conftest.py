@@ -140,7 +140,7 @@ def test_client(memory_limiter):
 async def mock_generate_embedding():
     with patch(
         "src.services.v1.user_service.embedding_service.generate_embedding",
-        new=AsyncMock(return_value=[0.1,0.2,0.3])        
+        new=AsyncMock(return_value=[0.1, 0.2, 0.3] + [0.0] * 509)        
     ) as mock:
         yield mock
 
@@ -209,7 +209,7 @@ async def create_test_user(fake_user_repo, fake_db_session):
         filename="test_profile.jpg",
         upload_dir="static",
         img_bytes=real_img_bytes, 
-        embedding=[0.1, 0.2, 0.3]
+        embedding=[0.1, 0.2, 0.3] + [0.0] * 509
     )
 
     return new_user
