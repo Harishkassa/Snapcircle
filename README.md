@@ -5,7 +5,7 @@ SnapCircle is a FastAPI backend for sharing event photos. Each user registers wi
 ## Status
 
 - Runs end to end with Docker Compose on one computer: face capture from a webcam, registration, OTP login, events, photo matching, download and logout were all tested on the real stack.
-- 101 automated tests, run against a real PostgreSQL database.
+- 105 automated tests, run against a real PostgreSQL database.
 - Face matching was measured on 40 people: 118 of 120 right matches, no wrong ones.
 - Not deployed to a server yet. HTTPS and a server setup are the next steps.
 
@@ -14,7 +14,7 @@ SnapCircle is a FastAPI backend for sharing event photos. Each user registers wi
 1. **Face capture (WebSocket).** The client streams camera frames to `/api/v1/face_capture/ws/face-capture`. RetinaFace detects the face. The frame is accepted only if the face is big, sharp and steady enough. The crop is kept in Redis for 5 minutes under a temporary id.
 2. **Register.** `POST /api/v1/users/register` creates the account with that temporary id. The face crop is read once (GETDEL), turned into a 512-d InsightFace (buffalo_l) embedding, and stored as JSONB.
 3. **Login (2 steps).** Password check with a username or email, then a 6-digit OTP sent by email (SMTP) or SMS (Twilio). Login returns a short-lived JWT access token. A rotating refresh token is set as an httpOnly cookie, with reuse detection per token family.
-4. **Events.** A user creates an event (with a group photo) and gets a join code. Others join with the code. The organizer can add co-organizers.
+4. **Events.** A user creates an event (with a group photo) and gets a join code. Others join with the code, and are matched to the photos uploaded before they joined. The organizer can add co-organizers.
 5. **Photo upload.** The organizer or a co-organizer uploads photos. Each photo is saved under a server-generated name and sent to a Celery worker. The worker detects faces, computes embeddings and matches them by cosine similarity (threshold 0.47) against the event members.
 
 ## Tech stack

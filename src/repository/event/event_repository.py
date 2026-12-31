@@ -204,6 +204,31 @@ class EventRepository:
         logger.info("Save detected face added into Detected face table")
         await self.db.flush()
 
+    @handle_db_errors("get_user_embedding")
+    async def get_user_embedding(self, user_id: UUID) -> Optional[list[float]]:
+
+        stmt = select(ProfilePhoto.embedding).where(ProfilePhoto.user_id == user_id)
+        return (await self.db.scalars(stmt)).first()
+
+    # Faces found in this event's photos that belong to no member yet
+    @handle_db_errors("get_unmatched_faces")
+    async def get_unmatched_faces(self, event_id: UUID) -> list[tuple[UUID, list[float]]]:
+
+        stmt = (select(DetectedFace.detected_face_id, DetectedFace.embedding)
+                .join(EventPhoto, EventPhoto.event_photo_id == DetectedFace.event_photo_id)
+                .where(EventPhoto.event_id == event_id, DetectedFace.matched_user_id.is_(None)))
+        rows = (await self.db.execute(stmt)).all()
+        return [(row.detected_face_id, row.embedding) for row in rows]
+
+    @handle_db_errors("set_matched_user")
+    async def set_matched_user(self, detected_face_ids: list[UUID], user_id: UUID) -> None:
+        await self.db.execute(
+            update(DetectedFace)
+            .where(DetectedFace.detected_face_id.in_(detected_face_ids), DetectedFace.matched_user_id.is_(None))
+            .values(matched_user_id=user_id)
+            .execution_options(synchronize_session=False)
+        )
+
     @handle_db_errors("get_all_embeddings_for_event")
     async def get_all_embeddings_for_event(self, event_id: UUID) -> list[tuple[UUID, list[float]]]:
         """

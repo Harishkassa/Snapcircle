@@ -240,6 +240,26 @@ class EventService:
 
         await self.ep_write_repo.add_event_participant(user_id=user_id, event=event)
         await self.event_repo.update_member_count(event_id=event.event_id, delta=1)
+        await self._match_earlier_photos(user_id=user_id, event_id=event.event_id)
+
+    # Photos are matched when they are uploaded, so a member who joins later would miss the earlier ones.
+    # Their faces are saved: only the comparison runs again here, not the face detection.
+    async def _match_earlier_photos(self, user_id: UUID, event_id: UUID) -> None:
+
+        user_embedding = await self.event_repo.get_user_embedding(user_id)
+        faces = await self.event_repo.get_unmatched_faces(event_id)
+        if user_embedding is None or not faces:
+            return
+
+        def find_matches() -> list[UUID]:
+            candidates = [(user_id, user_embedding)]
+            return [face_id for face_id, embedding in faces
+                    if find_best_match(embedding, candidates, threshold=MATCH_THRESHOLD)]
+
+        matched_face_ids = await run_in_threadpool(find_matches)
+        if matched_face_ids:
+            await self.event_repo.set_matched_user(matched_face_ids, user_id)
+        logger.info(f"Matched {len(matched_face_ids)} earlier faces for a new member of event {event_id}")
 
     async def get_joined_events(self, user_id: UUID, skip: int = 0, limit: int = 100) -> list["EventParticipant"]:
     
