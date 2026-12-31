@@ -24,6 +24,7 @@
 <input id="otp" inputmode="numeric" autocomplete="one-time-code" required pattern="[0-9]{6}" maxlength="6">
 <div id="boxes" aria-hidden="true"><b></b><b></b><b></b><b></b><b></b><b></b></div></label>
 <div><div class="secret"><label for="password">New password</label><input id="password"  type="password" required autocomplete="new-password"><button type="button" class="text" id="show" aria-pressed="false">Show</button></div><ul class="rules" id="rules"></ul></div>
+<div><label for="confirm">Confirm new password</label><input id="confirm" type="password" required autocomplete="new-password"></div>
 <button class="wide" type="submit">Save password</button>
 <button class="plain wide" type="button" id="resend">Send a new code</button>
 </form>
@@ -36,11 +37,17 @@ import { $, api, busy, codeBoxes, countdown, goWith, onSubmit, passwordRules, st
 
 $("email").value = store.get("email") || "";
 passwordRules($("password"), $("rules"));
+
+// The browser blocks "Save password" until both boxes are the same
+const checkSame = () => $("confirm").setCustomValidity(
+  $("confirm").value && $("confirm").value !== $("password").value ? "The two passwords are not the same." : "");
+$("password").addEventListener("input", checkSame);
+$("confirm").addEventListener("input", checkSame);
 codeBoxes($("otp"), $("boxes"));
 
 $("show").addEventListener("click", () => {
   const hidden = $("password").type === "password";
-  $("password").type = hidden ? "text" : "password";
+  $("password").type = $("confirm").type = hidden ? "text" : "password";
   $("show").textContent = hidden ? "Hide" : "Show";
   $("show").setAttribute("aria-pressed", hidden);
 });
