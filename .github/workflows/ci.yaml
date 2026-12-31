@@ -10,7 +10,7 @@ jobs:
     runs-on: ubuntu-24.04   # the last version the tests passed on; ubuntu-latest is now 26.04
     services:
       postgres:
-        image: postgres:17-alpine
+        image: pgvector/pgvector:0.8.7-pg17   # same versions as Docker/Dockerfile.db
         env:
           POSTGRES_USER: testuser
           POSTGRES_PASSWORD: testpass

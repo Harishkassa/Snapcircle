@@ -117,6 +117,6 @@ async def test_verify_otp_fails_for_wrong_otp(
 
     await redisconnection.store_otp(new_user.email_id, "123456")
 
-    with pytest.raises(OTPVerificationException):   # apni actual exception class daalo (jaise OTPInvalidException)
+    with pytest.raises(OTPVerificationException):
         await fake_user_service.verify_otp_at_login(fake_response, new_user.email_id, "000000")
 

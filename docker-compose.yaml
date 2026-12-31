@@ -54,14 +54,16 @@ services:
       - backend
 
   db:
-    image: postgres:17-alpine
+    build:
+      context: Docker
+      dockerfile: Dockerfile.db   # postgres:17-alpine + pgvector
     container_name: fastapi_postgres
     restart: always
     environment:
       POSTGRES_USER: ${POSTGRES_USER}
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
       POSTGRES_DB: ${POSTGRES_DB}   
-      POSTGRES_PORT: ${POSTGRES_PORT}  # Fixed here
+      POSTGRES_PORT: ${POSTGRES_PORT}
     ports:
       # this computer only (pgAdmin: localhost:5434); the app reaches it as db:5432 inside Docker
       - "127.0.0.1:5434:5432"
@@ -84,21 +86,21 @@ services:
   #   image: localstack/localstack:latest
   #   container_name: fastapi_localstack
   #   ports: 
-  #     - "4566:4566"                          # Fixed here
+  #     - "4566:4566"
   #   environment:
   #     SERVICES: s3
-  #     AWS_DEFAULT_REGION: ${AWS_REGION}     # Production standard dynamic injection
+  #     AWS_DEFAULT_REGION: ${AWS_REGION}
   #     AWS_ENDPOINT_URL: http://localstack:4566
   #   volumes:
   #     - localstack_data:/var/lib/localstack/data
-  #   deploy:                                  # Added resource fencing
+  #   deploy:
   #     resources:
   #       limits:
   #         cpus: '1.0'
   #         memory: 1G
   #   networks:
   #     - backend
-  #   healthcheck:                             # Added health sequencing
+  #   healthcheck:
   #     test: ["CMD", "curl", "-f", "http://localhost:4566/_localstack/health"]
   #     interval: 5s
   #     timeout: 5s

@@ -6,6 +6,6 @@ class S3ClientInitException(CustomBaseException):
         super().__init__(message, status_code= 503)
 
 class S3StorageException(CustomBaseException):
-    """Triggered when file uploads or AWS operations fail."""
+    """Raised when an upload or another S3 operation fails"""
     def __init__(self, message = "S3 Storage failed upload object file."):
         super().__init__(message, status_code = 502)

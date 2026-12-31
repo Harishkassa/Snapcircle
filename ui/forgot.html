@@ -5,30 +5,52 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Reset password – SnapCircle</title>
 <link rel="icon" href="data:,">
-<link rel="stylesheet" href="/ui/css/style.css">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600;700;800&display=swap">
+<link rel="stylesheet" href="/ui/css/style.css?v=2">
 </head>
 <body>
-<main class="narrow">
-<h1>Reset your password</h1>
-<form class="card" id="ask">
-  <label>Email <input id="email" type="email" required autocomplete="username"></label>
-  <button class="wide">Send code</button>
+<main class="split">
+<section><a class="brand" href="/"><svg width="28" height="28" viewBox="0 0 28 28" aria-hidden="true"><circle cx="14" cy="14" r="11.5" fill="none" stroke="#c81458" stroke-width="4" stroke-dasharray="58 14"/><circle cx="14" cy="14" r="4.5" fill="currentColor"/></svg>SnapCircle</a>
+<div class="box stack">
+<form class="stack" id="ask">
+<div><h1>Reset your password</h1><p class="mute">Enter your email and we'll send a 6-digit code.</p></div>
+<div><label for="email">Email</label><input id="email" type="email" required autocomplete="username" placeholder="you@example.com"></div>
+<button class="wide" type="submit">Send code</button>
 </form>
-<form class="card" id="reset" hidden>
-  <p>If this email is registered, a code is on its way. It works for 5 minutes.</p>
-  <label>6-digit code <input class="otp" id="otp" inputmode="numeric" autocomplete="one-time-code" required pattern="[0-9]{6}" maxlength="6"></label>
-  <label>New password <input id="password" type="password" required autocomplete="new-password"></label>
-  <ul class="rules" id="rules"></ul>
-  <button class="wide">Change password</button>
-  <button class="wide plain" type="button" id="resend" style="margin-top:10px">Send a new code</button>
+<form class="stack" id="reset" hidden>
+<div><h1>Choose a new password</h1><p class="mute">If this email is registered, a code is on its way. It works for 5 minutes.</p></div>
+<label class="code"><span class="sr">6-digit code</span>
+<input id="otp" inputmode="numeric" autocomplete="one-time-code" required pattern="[0-9]{6}" maxlength="6">
+<div id="boxes" aria-hidden="true"><b></b><b></b><b></b><b></b><b></b><b></b></div></label>
+<div><div class="secret"><label for="password">New password</label><input id="password"  type="password" required autocomplete="new-password"><button type="button" class="text" id="show" aria-pressed="false">Show</button></div><ul class="rules" id="rules"></ul></div>
+<div><label for="confirm">Confirm new password</label><input id="confirm" type="password" required autocomplete="new-password"></div>
+<button class="wide" type="submit">Save password</button>
+<button class="plain wide" type="button" id="resend">Send a new code</button>
 </form>
-<p><a href="/users/login">Back to log in</a></p>
+<p class="center"><a href="/users/login">Back to log in</a></p>
+</div></section>
+<div class="pic"><img src="/ui/img/trek.svg" alt="Three friends on a mountain trek" style="object-position:50% 50%"></div>
 </main>
 <script type="module">
-import { $, api, busy, countdown, goWith, onSubmit, passwordRules, store } from "/ui/js/api.js";
+import { $, api, busy, codeBoxes, countdown, goWith, onSubmit, passwordRules, store } from "/ui/js/api.js?v=2";
 
 $("email").value = store.get("email") || "";
 passwordRules($("password"), $("rules"));
+
+// The browser blocks "Save password" until both boxes are the same
+const checkSame = () => $("confirm").setCustomValidity(
+  $("confirm").value && $("confirm").value !== $("password").value ? "The two passwords are not the same." : "");
+$("password").addEventListener("input", checkSame);
+$("confirm").addEventListener("input", checkSame);
+codeBoxes($("otp"), $("boxes"));
+
+$("show").addEventListener("click", () => {
+  const hidden = $("password").type === "password";
+  $("password").type = $("confirm").type = hidden ? "text" : "password";
+  $("show").textContent = hidden ? "Hide" : "Show";
+  $("show").setAttribute("aria-pressed", hidden);
+});
 
 async function sendCode() {
   await api("/users/forgot-password", { method: "POST", auth: false, json: { email_id: $("email").value.trim() } });

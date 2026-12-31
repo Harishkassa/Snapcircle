@@ -4,14 +4,14 @@ from logging.handlers import RotatingFileHandler
 LOG_DIR = Path(__file__).resolve().parent.parent.parent / "logs"
 LOG_DIR.mkdir(exist_ok=True)
 
-# Define a strict production log format
+# Every log line: time, level, file and line, message
 LOG_FORMAT = "%(asctime)s - %(levelname)s [%(filename)s:%(lineno)d] - %(message)s"
 
 
 def setup_logging():
-    """Initializes centralized enterprise logging."""
+    """Sets up logging for the whole app: the console plus one file per level."""
     logger = logging.getLogger()
-    logger.setLevel(logging.DEBUG)   # logger khud sabse niche level pe rakho, taaki handlers filter karein
+    logger.setLevel(logging.DEBUG)   # lowest level here; each handler below keeps only its own
 
     # Clean existing handlers to prevent duplicate logs
     if logger.hasHandlers():
@@ -19,13 +19,13 @@ def setup_logging():
 
     formatter = logging.Formatter(LOG_FORMAT)
 
-    # 1. Console Handler (For Docker logs/Stdout)
+    # 1. Console (shown by docker logs)
     console_handler = logging.StreamHandler(sys.stdout)
     console_handler.setLevel(settings.LOG_LEVEL)
     console_handler.setFormatter(formatter)
     logger.addHandler(console_handler)
 
-    # 2. Debug Log File (sirf DEBUG level ke logs)
+    # 2. Debug log file (DEBUG only)
     debug_handler = RotatingFileHandler(
         LOG_DIR / "debug.log",
         maxBytes=5 * 1024 * 1024,
@@ -36,7 +36,7 @@ def setup_logging():
     debug_handler.setFormatter(formatter)
     logger.addHandler(debug_handler)
 
-    # 3. Info Log File (sirf INFO level ke logs)
+    # 3. Info log file (INFO only)
     info_handler = RotatingFileHandler(
         LOG_DIR / "info.log",
         maxBytes=5 * 1024 * 1024,
@@ -47,7 +47,7 @@ def setup_logging():
     info_handler.setFormatter(formatter)
     logger.addHandler(info_handler)
 
-    # 4. Warning Log File (sirf WARNING level)
+    # 4. Warning log file (WARNING only)
     warning_handler = RotatingFileHandler(
         LOG_DIR / "warning.log",
         maxBytes=5 * 1024 * 1024,
@@ -58,13 +58,13 @@ def setup_logging():
     warning_handler.setFormatter(formatter)
     logger.addHandler(warning_handler)
 
-    # 5. Error Log File (ERROR aur usse upar — CRITICAL bhi)
+    # 5. Error log file (ERROR and CRITICAL)
     error_handler = RotatingFileHandler(
         LOG_DIR / "error.log",
         maxBytes=5 * 1024 * 1024,
         backupCount=5
     )
-    error_handler.setLevel(logging.ERROR)   # koi filter nahi, setLevel(ERROR) khud ERROR+CRITICAL allow karta hai
+    error_handler.setLevel(logging.ERROR)   # no filter needed: this level lets ERROR and CRITICAL through
     error_handler.setFormatter(formatter)
     logger.addHandler(error_handler)
 

@@ -8,7 +8,10 @@ from datetime import datetime
 from sqlalchemy.orm import relationship, Mapped, mapped_column
 from sqlalchemy import Column, Integer, String, ForeignKey, CheckConstraint, func, DateTime, Index, Boolean
 from typing import Optional, List
-from sqlalchemy.dialects.postgresql import JSONB
+from pgvector.sqlalchemy import Vector
+
+# Length of an InsightFace (buffalo_l) face embedding
+EMBEDDING_SIZE = 512
 
 # internal imports
 from src.models.user.register import UserRegister

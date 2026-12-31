@@ -1,3 +1,4 @@
+from datetime import timezone
 from typing import Union
 
 from src.api.v1.endpoints.user import *
@@ -12,6 +13,7 @@ from src.utils import limiter
 from src.schemas.v1 import (
     UserCreate, 
     UserResponse, 
+    OwnProfileResponse,
     PublicUserResponse,
     UserUpdate,
     UpdateProfilePhoto
@@ -44,7 +46,7 @@ async def update_profile_photo(
     current_user: UserRegister = Depends(get_current_user),
     service: UserService = Depends(get_user_service)):
 
-    # Only regular "User" role can update their own profile photo
+    # Only the "User" role may update a profile photo
     if current_user.role_name != "User":
         raise HTTPException(status_code=403, detail="Forbidden")
     
@@ -62,9 +64,9 @@ async def list_users(
     skip: int = Query(0, ge=0, description="Records skip"),
     limit: int = Query(100, le=500, description="Max records"),
     current_user: UserRegister = Depends(get_current_user),
-    service: UserService = Depends(get_user_service),   # Closing add kiya
+    service: UserService = Depends(get_user_service),
 ):
-    # Restricted to "User" role only
+    # Only admins may list all users
     if current_user.role_name != "Admin":
         raise HTTPException(status_code=403, detail="Forbidden")
 
@@ -100,7 +102,7 @@ async def get_matched_photos(
 
 
 # Returns your own details, or only the id and username of another user
-@router.get("/{user_id}", response_model=Union[UserResponse, PublicUserResponse],
+@router.get("/{user_id}", response_model=Union[OwnProfileResponse, PublicUserResponse],
             response_description="Returns User Details",
             response_class=JSONResponse,
             response_model_exclude={"role_name", "profile_photo_id", "mobile_number"})
@@ -116,7 +118,11 @@ async def get_user(
     
     user = await service.get_user(user_id)
     if current_user.user_id == user_id:
-        return UserResponse.model_validate(user)
+        profile = OwnProfileResponse.model_validate(user)
+        if user.profile_photo:
+            # The database stores UTC without a time zone, so add it for the browser
+            profile.last_scan = user.profile_photo.uploaded_at.replace(tzinfo=timezone.utc)
+        return profile
     return PublicUserResponse.model_validate(user)
 
 

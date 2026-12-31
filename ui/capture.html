@@ -5,25 +5,30 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Face scan – SnapCircle</title>
 <link rel="icon" href="data:,">
-<link rel="stylesheet" href="/ui/css/style.css">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600;700;800&display=swap">
+<link rel="stylesheet" href="/ui/css/style.css?v=2">
 </head>
 <body>
-<main class="narrow">
+<header class="top" id="signup"><div class="between"><a class="brand" href="/"><svg width="28" height="28" viewBox="0 0 28 28" aria-hidden="true"><circle cx="14" cy="14" r="11.5" fill="none" stroke="#c81458" stroke-width="4" stroke-dasharray="58 14"/><circle cx="14" cy="14" r="4.5" fill="currentColor"/></svg>SnapCircle</a><ol class="steps" id="steps"><li class="on"><span>1</span>Face scan</li><li class=""><span>2</span>Your details</li></ol></div></header>
+<main class="sides" style="align-items:center">
+<div class="cam" id="cam"><video id="video" autoplay playsinline muted></video>
+<svg viewBox="0 0 800 600" preserveAspectRatio="xMidYMid slice" aria-hidden="true"><path fill-rule="evenodd" d="M0 0H800V600H0Z M250 270a150 200 0 1 0 300 0a150 200 0 1 0 -300 0Z" fill="#17131a" fill-opacity=".5"/><ellipse cx="400" cy="270" rx="150" ry="200" fill="none" stroke="#fff" stroke-opacity=".6" stroke-width="8"/><ellipse class="ring" id="ring" cx="400" cy="270" rx="150" ry="200" pathLength="100" stroke-dasharray="0 200" visibility="hidden"/></svg>
+<p class="say" id="say" role="status"><span>Fit your face in the oval</span></p></div>
+<div style="flex:1 1 300px">
 <h1 id="title">Scan your face</h1>
-<p id="intro">This is step 1 of registering. Your face is used to find you in event photos.</p>
-<div class="card">
-  <div class="cam" id="cam"><video id="video" autoplay playsinline muted></video></div>
-  <p class="say" id="say" role="status">Press start, then look at the camera.</p>
-  <progress id="bar" max="1" value="0" aria-label="Scan progress"></progress>
-  <button class="wide" id="go">Start camera</button>
+<p class="mute big" id="intro" style="margin-top:12px">This is how we find you in event photos.</p>
+<ul class="tips"><li><strong>Face a light</strong>, not a window behind you.</li><li><strong>Hold the camera</strong> about an arm's length away.</li><li><strong>Keep still</strong> until the ring is full.</li></ul>
+<button class="wide" id="go">Start scan</button>
+<p class="mute" id="busy" hidden><span class="row"><span class="spin"></span>Scanning</span></p>
 </div>
-<p class="mute small">Sit facing a light, about an arm's length away, and keep still.</p>
 </main>
 <script type="module">
-import { $, api, start, store, goWith } from "/ui/js/api.js";
+import { $, api, start, store, goWith } from "/ui/js/api.js?v=2";
 
 const update = new URLSearchParams(location.search).get("mode") === "update";
 if (update) {
+  $("signup").remove();
   await start({ role: "User" });
   $("title").textContent = "Update your face photo";
   $("intro").textContent = "The new scan replaces your current one. It is used for photos uploaded from now on.";
@@ -40,7 +45,12 @@ const GAP = 300;           // at least this long between two frames
 const canvas = document.createElement("canvas");
 let stream, socket, sentAt = 0, slow, lastError = "";
 
-const say = (text, bad = false) => { $("say").textContent = text; $("say").classList.toggle("bad", bad); };
+const say = (text, bad = false) => { $("say").firstChild.textContent = text; $("say").classList.toggle("bad", bad); };
+const ring = part => {   // 0 to 1
+  $("ring").setAttribute("stroke-dasharray", `${part * 100} 200`);
+  $("ring").setAttribute("visibility", part ? "visible" : "hidden");
+};
+const scanning = on => { $("go").hidden = on; $("busy").hidden = !on; };
 
 function stop() {
   clearTimeout(slow);
@@ -53,9 +63,9 @@ function fail(text) {
   stop();
   say(text, true);
   $("cam").classList.remove("good");
-  $("bar").value = 0;
+  ring(0);
   $("go").textContent = "Try again";
-  $("go").hidden = false;
+  scanning(false);
 }
 
 // The server checks one frame at a time, so the next one goes out only after its answer.
@@ -75,7 +85,7 @@ function sendFrame() {
 async function done(msg) {
   stop();
   $("cam").classList.add("good");
-  $("bar").value = 1;
+  ring(1);
   if (!update) {
     store.set("face", { id: msg.temp_face_id, until: Date.now() + msg.expires_in * 1000 });
     location.href = "/users/register";
@@ -95,7 +105,7 @@ function onMessage(event) {
   clearTimeout(slow);
   if (msg.status === "success") return done(msg);
   $("cam").classList.toggle("good", msg.status === "verifying");
-  $("bar").value = msg.progress ?? 0;
+  ring(msg.progress ?? 0);
   lastError = msg.status === "error" ? msg.message : "";
   say(lastError || WORDS[msg.status] || "Checking…", !!lastError);
   if (msg.progress >= 1) return;   // the "success" message follows
@@ -103,7 +113,7 @@ function onMessage(event) {
 }
 
 $("go").addEventListener("click", async () => {
-  $("go").hidden = true;
+  scanning(true);
   lastError = "";
   if (!navigator.mediaDevices) return fail("The camera works only over HTTPS or on localhost.");
   say("Starting the camera…");
@@ -115,7 +125,6 @@ $("go").addEventListener("click", async () => {
     return fail(e.name === "NotAllowedError" ? "Camera access was blocked. Allow it in the browser and try again."
       : "The camera could not start. Close other apps that use it and try again.");
   }
-  $("cam").style.setProperty("--r", $("video").videoWidth / $("video").videoHeight);
   say("Look at the camera…");
   socket = new WebSocket(`${location.protocol === "https:" ? "wss" : "ws"}://${location.host}/api/v1/face_capture/ws/face-capture`);
   socket.onopen = sendFrame;

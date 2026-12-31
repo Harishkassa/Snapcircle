@@ -227,7 +227,7 @@ class UserRepository:
     @handle_db_errors("revoke_token_family")
     async def revoke_token_family(self, family_id: str):
         stmt = select(RefreshToken).where(RefreshToken.family_id == family_id)
-        refresh_tokens = (await self.db.scalars(stmt)).all()   # sab tokens uthao
+        refresh_tokens = (await self.db.scalars(stmt)).all()   # every token of this login
 
         for token in refresh_tokens:
             token.revoked = True
@@ -249,7 +249,7 @@ class UserRepository:
     @handle_db_errors("get_all_by_family")
     async def get_all_by_family(self, family_id: str):
         stmt = select(RefreshToken).where(RefreshToken.family_id == family_id)
-        refresh_tokens = list((await self.db.scalars(stmt)).all())   # sab tokens uthao
+        refresh_tokens = list((await self.db.scalars(stmt)).all())   # every token of this login
 
         await self.db.flush()
         logger.info("Refresh Token family revoked successfully")

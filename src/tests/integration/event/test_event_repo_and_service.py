@@ -145,15 +145,15 @@ async def test_service_add_co_organizer_success_for_member(
     event = create_test_event
     user = create_test_user_2
 
-    # Pehle participant banao
+    # First join as a participant
     await fake_event_service.join_event(user_id=user.user_id, code=event.code)
     await fake_db_session.commit()
 
-    # Ab co-organizer banao
+    # Then become a co-organizer
     await fake_event_service.add_co_organizer(event_id=event.event_id, user_id=user.user_id)
     await fake_db_session.commit()
 
-    # Verify — organizer check se confirm karo
+    # The user is now in the co-organizer list
     organizer = await fake_event_service.ep_read_repo.get_co_organizer_of_event_by_id(
         event_id=event.event_id
     )
@@ -190,11 +190,11 @@ async def test_remove_member_success(
     event = create_test_event
     participant = create_test_user_2
 
-    # Member ko pehle event join karwao
+    # The member joins first
     await fake_event_service.join_event(user_id=participant.user_id, code=event.code)
     await fake_db_session.commit()
 
-    # Organizer (event ka creator) member ko remove kare
+    # The organizer removes the member
     await fake_event_service.remove_participant_by_organizer_and_co_org(
         user_id=event.organizer_id,
         event_id=event.event_id,
@@ -202,7 +202,7 @@ async def test_remove_member_success(
     )
     await fake_db_session.commit()
 
-    # Verify member hat gaya
+    # The member is gone
     removed = await fake_event_service.ep_read_repo.get_event_participant_by_id(
         participant_id=participant.user_id, event_id=event.event_id
     )
@@ -214,7 +214,7 @@ async def test_remove_member_fails_if_caller_not_organizer_or_co_organizer(
 ):
     event = create_test_event
     participant = create_test_user_2
-    random_user = create_test_user_3   # na organizer, na co-organizer
+    random_user = create_test_user_3   # neither organizer nor co-organizer
 
     await fake_event_service.join_event(user_id=participant.user_id, code=event.code)
     await fake_db_session.commit()
@@ -238,7 +238,7 @@ async def test_remove_member_fails_if_member_not_found(
     fake_db_session, fake_event_service, create_test_event, create_test_user_2, mocker
 ):
     event = create_test_event
-    non_participant = create_test_user_2   # kabhi join hi nahi kiya
+    non_participant = create_test_user_2   # never joined the event
 
     # Raised directly in event_service.remove_participant_by_organizer_and_co_org (service layer) -> no rollback expected.
     rollback_spy = mocker.spy(fake_db_session, "rollback")
@@ -258,7 +258,7 @@ async def test_remove_member_fails_if_target_is_organizer(
     event = create_test_event
     co_organizer = create_test_user_2
 
-    # co_organizer ko member banaake co-organizer bana do
+    # Join, then become a co-organizer
     await fake_event_service.join_event(user_id=co_organizer.user_id, code=event.code)
     await fake_db_session.commit()
 
@@ -268,7 +268,7 @@ async def test_remove_member_fails_if_target_is_organizer(
     # Raised directly in event_service.remove_participant_by_organizer_and_co_org (service layer) -> no rollback expected.
     rollback_spy = mocker.spy(fake_db_session, "rollback")
 
-    # Ab organizer khud is co-organizer ko remove karne ki koshish kare — fail hona chahiye
+    # This route is only for plain members, so even the organizer can't remove a co-organizer with it
     with pytest.raises(UnabletoRemovememberException):
         await fake_event_service.remove_participant_by_organizer_and_co_org(
             user_id=event.organizer_id,
@@ -284,14 +284,14 @@ async def test_remove_co_organizer_success(
     event = create_test_event
     co_organizer = create_test_user_2
 
-    # Member banao, phir co-organizer banao
+    # Join, then become a co-organizer
     await fake_event_service.join_event(user_id=co_organizer.user_id, code=event.code)
     await fake_db_session.commit()
 
     await fake_event_service.add_co_organizer(user_id=co_organizer.user_id, event_id=event.event_id)
     await fake_db_session.commit()
 
-    # Organizer, co-organizer ko remove kare
+    # The organizer removes the co-organizer
     await fake_event_service.remove_co_organizer(
         user_id=event.organizer_id,
         event_id=event.event_id,
@@ -299,7 +299,7 @@ async def test_remove_co_organizer_success(
     )
     await fake_db_session.commit()
 
-    # Verify co-organizer hat gaya
+    # The co-organizer is gone
     removed = await fake_event_service.ep_read_repo.get_event_co_organizer(
         event_id=event.event_id, user_id=co_organizer.user_id
     )
@@ -324,7 +324,7 @@ async def test_remove_co_organizer_fails_if_caller_not_authorized(
     with caplog.at_level(logging.WARNING):
         with pytest.raises(UnabletoRemovememberException):
             await fake_event_service.remove_co_organizer(
-                user_id=random_user.user_id,   # na organizer, na co-organizer
+                user_id=random_user.user_id,   # neither organizer nor co-organizer
                 event_id=event.event_id,
                 co_organizer_id=co_organizer.user_id
             )
@@ -338,7 +338,7 @@ async def test_remove_co_organizer_fails_if_target_not_a_co_organizer(
 ):
     
     event = create_test_event
-    not_co_organizer = create_test_user_2   # kabhi co-organizer bana hi nahi
+    not_co_organizer = create_test_user_2   # was never a co-organizer
 
     # UserNotFoundException raised inside ep_write_repo.remove_co_organizer (@handle_db_errors) -> rollback fires
     rollback_spy = mocker.spy(fake_db_session, "rollback")
@@ -362,7 +362,7 @@ async def test_remove_organizer_by_self_success(
     event = create_test_event
     co_organizer = create_test_user_2
 
-    # Step down sirf tab allowed hai jab event ko lene wala co-organizer ho
+    # Stepping down needs a co-organizer who can take over the event
     await fake_event_service.join_event(user_id=co_organizer.user_id, code=event.code)
     await fake_db_session.commit()
     await fake_event_service.add_co_organizer(user_id=co_organizer.user_id, event_id=event.event_id)
@@ -374,7 +374,7 @@ async def test_remove_organizer_by_self_success(
     )
     await fake_db_session.commit()
 
-    # Verify co-organizer naya organizer ban gaya (event kabhi bina owner ke nahi rehta)
+    # The co-organizer is the new organizer, so the event always has an owner
     updated_event = await fake_event_service.event_repo.get_event_by_id(event_id=event.event_id)
     assert updated_event.organizer_id == co_organizer.user_id
     assert await fake_event_service.ep_read_repo.get_event_co_organizer(
@@ -402,7 +402,7 @@ async def test_remove_organizer_fails_if_user_not_event_member(
     fake_db_session, fake_event_service, create_test_event, create_test_user_2, mocker
 ):
     event = create_test_event
-    random_user = create_test_user_2   # kabhi member/organizer nahi tha
+    random_user = create_test_user_2   # was never a member or the organizer
 
     # Raised directly in event_service.remove_organizer_by_self (service layer) -> no rollback expected.
     rollback_spy = mocker.spy(fake_db_session, "rollback")
@@ -422,7 +422,7 @@ async def test_remove_organizer_fails_if_member_but_not_organizer(
     event = create_test_event
     participant = create_test_user_2
 
-    # Member hai, but organizer nahi
+    # A member, but not the organizer
     await fake_event_service.join_event(user_id=participant.user_id, code=event.code)
     await fake_db_session.commit()
 

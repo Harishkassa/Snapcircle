@@ -68,7 +68,7 @@ class EmailService(EmailSender):
 # Single shared instance used by the Celery task below
 service = EmailService()
 
-# isko class ke bahar assign karne ko bola standalone aisa kyu dekho puchh ke
+# A plain function, not a method: Celery needs a task it can import by name and call without an instance
 # Celery task: retries automatically on failure (max 3x, exponential backoff), rate-limited to 15/min
 @celery_app.task(
         autoretry_for=(Exception,),

@@ -52,3 +52,23 @@ async def download_event_photo(
         event_id=event_id, event_photo_id=event_photo_id, user_id=current_user.user_id, thumbnail=size == "thumb"
     )
     return FileResponse(file_path, headers={"Cache-Control": "private, no-store"})
+
+
+# Returns the event's group photo, or its small copy for event lists; only members may see it
+@router.get("/{event_id}/group-photo",
+            response_description="Returns the group photo file",
+            response_class=FileResponse)
+
+async def download_group_photo(
+    event_id: UUID = Path(..., description="Event's ID"),
+    size: Literal["original", "thumb"] = Query("original", description="thumb = small copy for event lists"),
+    current_user: UserRegister = Depends(get_current_user),
+    service: EventService = Depends(get_event_service)
+):
+    if current_user.role_name != "User":
+        raise HTTPException(status_code=403, detail="Forbidden")
+
+    file_path = await service.get_group_photo_file(
+        event_id=event_id, user_id=current_user.user_id, thumbnail=size == "thumb"
+    )
+    return FileResponse(file_path, headers={"Cache-Control": "private, no-store"})

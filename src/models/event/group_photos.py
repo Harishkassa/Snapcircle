@@ -10,7 +10,7 @@ class GroupPhoto(Base):
     photo_url: Mapped[Optional[str]] = mapped_column(nullable=True)
     uploaded_at: Mapped[datetime] = mapped_column(server_default=func.now(), onupdate=func.now())
 
-    # FK — child hai Event ka
+    # Foreign key: each event has at most one group photo
     event_id: Mapped[UUID] = mapped_column(ForeignKey("events.event_id", ondelete="CASCADE"), nullable=False, unique=True)
 
     # Relationship

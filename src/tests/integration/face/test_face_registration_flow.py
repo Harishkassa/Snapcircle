@@ -10,7 +10,7 @@ async def test_face_capture_ws_locks_and_saves_to_redis(
     b64 = base64.b64encode(buffer).decode("utf-8")
 
     with test_client.websocket_connect("/api/v1/face_capture/ws/face-capture") as websocket:
-        for _ in range(5):   # LOCK_FRAMES_REQUIRED jitni baar
+        for _ in range(5):   # more than LOCK_FRAMES_REQUIRED, so the face gets locked
             websocket.send_json({"frame": f"data:image/jpeg;base64,{b64}"})
             response = websocket.receive_json()
             print("response", response)
@@ -18,7 +18,7 @@ async def test_face_capture_ws_locks_and_saves_to_redis(
             if response.get("status") == "success":
                 break
 
-    # Sirf FINAL response check karo — ye hi last message hai
+    # The last message tells whether the face was locked
     assert response["status"] == "success"
     temp_face_id = response["temp_face_id"]
     assert "temp_face_id" in response

@@ -5,25 +5,60 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>My photos – SnapCircle</title>
 <link rel="icon" href="data:,">
-<link rel="stylesheet" href="/ui/css/style.css">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600;700;800&display=swap">
+<link rel="stylesheet" href="/ui/css/style.css?v=2">
 </head>
 <body>
 <main>
-<h1>My photos</h1>
-<p class="mute" id="state" role="status">Looking for your photos…</p>
+<h1>Photos you're in</h1>
+<p class="mute big" id="state" role="status" style="margin-top:8px">Looking for your photos</p>
+<div class="chips" id="chips"></div>
 <div class="grid" id="grid"></div>
+<div class="empty" id="none" hidden><svg viewBox="0 0 72 72" aria-hidden="true"><circle cx="36" cy="36" r="31" fill="none" stroke="#f2a71b" stroke-width="7" stroke-dasharray="150 45"/><circle cx="36" cy="36" r="11" fill="#f2a71b"/></svg><div><h3>No photos of you yet</h3><p class="mute">They appear here once an organizer uploads a photo with you in it.</p></div><a class="btn plain" href="/events/joined">Go to your events</a></div>
+<p class="mute" id="missing" style="margin-top:18px" hidden></p>
 </main>
 <script type="module">
-import { $, myPhotos, photoGrid, start } from "/ui/js/api.js";
+import { $, api, el, missingText, myPhotos, photoGrid, skeletons, start } from "/ui/js/api.js?v=2";
 
 await start({ role: "User" });
+let names = new Map(), chosen = null, loaded = false;   // chosen: event id, or null for all
+
+function draw() {
+  if (!loaded) return;
+  const mine = p => chosen === null || p.event_id === chosen;
+  const n = grid.count(mine);
+  $("none").hidden = grid.count() > 0;
+  $("state").hidden = grid.count() === 0;
+  $("state").textContent = `${n} ${n === 1 ? "photo" : "photos"}${chosen === null ? " from all your events" : ""}`;
+  $("missing").hidden = !grid.missing;
+  $("missing").textContent = missingText(grid.missing);
+  const events = [...names].filter(([id]) => grid.count(p => p.event_id === id));
+  $("chips").hidden = events.length < 2;
+  $("chips").replaceChildren(...[[null, "All events"], ...events].map(([id, name]) => {
+    const chip = el("button", { textContent: name });
+    chip.setAttribute("aria-pressed", id === chosen);
+    chip.addEventListener("click", () => {
+      chosen = id;
+      grid.filter(p => id === null || p.event_id === id);
+      draw();
+      $("chips").querySelector("[aria-pressed=true]").focus();
+    });
+    return chip;
+  }));
+}
+const grid = photoGrid($("grid"), draw);
+const wait = skeletons(8);
+$("grid").append(...wait);
 try {
-  const count = photoGrid($("grid"))(await myPhotos());
-  $("state").textContent = count ? `${count} ${count === 1 ? "photo" : "photos"} with your face, from all your events.`
-    : "No photos yet. They appear here after an organizer uploads photos you are in.";
+  const [photos, events] = await Promise.all([myPhotos(), api("/events/joined?limit=500")]);
+  names = new Map(events.map(e => [e.event_id, e.event_name]));
+  loaded = true;
+  grid.add(photos.map(p => ({ ...p, event_name: names.get(p.event_id) })));
 } catch (e) {
   $("state").textContent = e.message;
 }
+wait.forEach(w => w.remove());
 </script>
 </body>
 </html>

@@ -2,14 +2,14 @@ from src.services.v1 import *
 
 # internal imports
 from src.core import settings
-from src.services.v1.email_service import celery_app  # same celery app/broker, ek hi worker sab tasks utha lega
+from src.services.v1.email_service import celery_app  # same Celery app, so one worker runs email, SMS and photo tasks
 from src.exception import (SMSException,
                            SMSDeliveryException,
                            CustomBaseException)
 
 logger = logging.getLogger(__name__)
 
-# Twilio error codes jo permanent hai - inpe retry karna faltu hai
+# Twilio errors that will not go away (such as an invalid number), so trying again is pointless
 NON_RETRYABLE_TWILIO_CODES = (21211, 21614, 21408, 21610, 21617)
 
 twilio_client = Client(settings.TWILIO_ACCOUNT_SID, settings.TWILIO_AUTH_TOKEN)
@@ -18,7 +18,7 @@ twilio_client = Client(settings.TWILIO_ACCOUNT_SID, settings.TWILIO_AUTH_TOKEN)
 # Low-level helper: builds the OTP SMS message and sends it via Twilio
 class SmsSender:
     def _to_e164(self, mobile_number: str) -> str:
-        # DB me plain 10 digit number save hai (valid_mobile check constraint), Twilio ko +country_code chahiye
+        # The database stores a plain 10-digit number, but Twilio needs the country code in front
         if mobile_number.startswith("+"):
             return mobile_number
         return f"{settings.DEFAULT_COUNTRY_CODE}{mobile_number}"
@@ -53,8 +53,7 @@ class SmsSender:
         except TwilioRestException as e:
             logger.error(f"Twilio connection failed: {str(e)}")
             if e.code in NON_RETRYABLE_TWILIO_CODES:
-                # invalid/unreachable number - retry karne se koi fayda nahi
-                # Non-retryable: raise plain SMSException so Celery's autoretry doesn't kick in
+                # Invalid or unreachable number: raise plain SMSException so Celery's autoretry doesn't kick in
                 raise SMSException(f"SMS could not be delivered: {e.msg}")
             # Transient Twilio failure — raise SMSDeliveryException so Celery retries
             raise SMSDeliveryException(f"SMS sending connection failed: {str(e)}")

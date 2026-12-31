@@ -5,21 +5,21 @@ SnapCircle is a FastAPI backend for sharing event photos. Each user registers wi
 ## Status
 
 - Runs end to end with Docker Compose on one computer: face capture from a webcam, registration, OTP login, events, photo matching, download and logout were all tested on the real stack.
-- 101 automated tests, run against a real PostgreSQL database.
+- 118 automated tests, run against a real PostgreSQL database.
 - Face matching was measured on 40 people: 118 of 120 right matches, no wrong ones.
 - Not deployed to a server yet. HTTPS and a server setup are the next steps.
 
 ## How it works
 
 1. **Face capture (WebSocket).** The client streams camera frames to `/api/v1/face_capture/ws/face-capture`. RetinaFace detects the face. The frame is accepted only if the face is big, sharp and steady enough. The crop is kept in Redis for 5 minutes under a temporary id.
-2. **Register.** `POST /api/v1/users/register` creates the account with that temporary id. The face crop is read once (GETDEL), turned into a 512-d InsightFace (buffalo_l) embedding, and stored as JSONB.
+2. **Register.** `POST /api/v1/users/register` creates the account with that temporary id. The face crop is read once (GETDEL), turned into a 512-d InsightFace (buffalo_l) embedding, and stored as a pgvector `vector(512)`.
 3. **Login (2 steps).** Password check with a username or email, then a 6-digit OTP sent by email (SMTP) or SMS (Twilio). Login returns a short-lived JWT access token. A rotating refresh token is set as an httpOnly cookie, with reuse detection per token family.
-4. **Events.** A user creates an event (with a group photo) and gets a join code. Others join with the code. The organizer can add co-organizers.
+4. **Events.** A user creates an event (with a group photo) and gets a join code. Others join with the code, and are matched to the photos uploaded before they joined. The organizer can add co-organizers.
 5. **Photo upload.** The organizer or a co-organizer uploads photos. Each photo is saved under a server-generated name and sent to a Celery worker. The worker detects faces, computes embeddings and matches them by cosine similarity (threshold 0.47) against the event members.
 
 ## Tech stack
 
-FastAPI (async), SQLAlchemy 2 (asyncpg), PostgreSQL 17, Alembic, Redis 8, Celery, RetinaFace + InsightFace, PyJWT, slowapi rate limiting, Hydra config, Docker Compose, pytest.
+FastAPI (async), SQLAlchemy 2 (asyncpg), PostgreSQL 17 with pgvector, Alembic, Redis 8, Celery, RetinaFace + InsightFace, PyJWT, slowapi rate limiting, Hydra config, Docker Compose, pytest.
 
 ## Project layout
 
@@ -74,7 +74,7 @@ docker compose up --build
 - Web pages: http://localhost:8000. Start with **Register**, which needs a camera.
 - API: http://localhost:8000/api/v1. Docs: http://localhost:8000/docs
 - Health: `GET /health` returns 200 when PostgreSQL and Redis both answer, otherwise 503.
-- Services: `app` (FastAPI), `worker` (Celery), `db` (PostgreSQL), `cache` (Redis).
+- Services: `app` (FastAPI), `worker` (Celery), `db` (PostgreSQL with pgvector, built from `Docker/Dockerfile.db`), `cache` (Redis).
 - The model folders `./buffalo_l` and `./deepface_weights` are mounted into the app and the worker.
 
 Database migrations:
@@ -86,12 +86,13 @@ docker compose run --rm --no-deps app alembic upgrade head
 - Back up first: `docker exec fastapi_postgres sh -c 'pg_dump -Fc -U "$POSTGRES_USER" "$POSTGRES_DB"' > backup.dump`
 - A new, empty database: start the app once, which creates the tables, then run `alembic stamp head` in the same way.
 - Alembic is in the image from this version on, so rebuild the base image first if yours is older.
+- Coming from a version that stored embeddings as JSONB: stop `app` and `worker`, run `docker compose up -d --build db` (same data volume), run the migration, then start them again.
 
 PostgreSQL and Redis are published on this computer only: `localhost:5434` and `localhost:6379`.
 
 ### Images on Docker Hub
 
-After every merge to `main` that passes the tests, GitHub Actions builds two images and pushes them to Docker Hub: `myapp-api` and `myapp-worker`, tagged `latest` and with the commit id. They are meant for a server. They hold the code and libraries only, so they also need `.env`, PostgreSQL, Redis and the face models. `docker-compose.yaml` builds from the code and does not use them.
+After every merge to `main` that passes the tests, GitHub Actions builds two images and pushes them to Docker Hub: `myapp-api` and `myapp-worker`, tagged `latest` and with the commit id. They are meant for a server. They hold the code and libraries only, so they also need `.env`, PostgreSQL with pgvector, Redis and the face models. `docker-compose.yaml` builds from the code and does not use them.
 
 ## Tests
 
@@ -120,7 +121,7 @@ All routes are under `/api/v1`. The running app lists every route with its body 
 | Auth | `/users/auth/login/email-otp`, `/users/auth/login/mobile-otp`, `/users/auth/verify-otp`, `/users/auth/refresh`, `/users/auth/resend-otp/*`, `/users/logout`, `/users/forgot-password`, `/users/reset-password` |
 | Events | create, get, update, delete, join by code, joined events |
 | Members | list participants, add/remove co-organizer, remove participant, organizer step-down |
-| Photos | upload event photos (organizer or co-organizer), download one photo or its thumbnail (organizer, co-organizer, or a member who is in it) |
+| Photos | upload event photos (organizer or co-organizer), download one photo or its thumbnail (organizer, co-organizer, or a member who is in it), the event's group photo (members) |
 
 ## Security notes
 
@@ -135,7 +136,7 @@ All routes are under `/api/v1`. The running app lists every route with its body 
 ## Known limitations
 
 - Face matching uses one fixed cosine threshold (0.47). On 40 people from the LFW dataset it found 98% of the right matches with no wrong ones, but relatives who look alike and dark event photos have not been tested.
-- Embeddings are compared in Python (no vector index), so matching gets slower as events grow.
+- Photo uploads search the registered faces with an approximate index (HNSW), so in a very large event a match can occasionally be missed. A late joiner is compared with every unmatched face of the event instead, which misses nothing but gets slower as an event grows.
 - The API and the worker each load the face models, about 2.6 GB of memory together. The worker runs one process for this reason.
 - Photos are stored on the local disk. The S3 client in the code is not used yet.
 - When a user account is deleted, the event member counts are not reduced.

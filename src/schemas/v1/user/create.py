@@ -19,11 +19,11 @@ class UserCreate(UserBase):
     password: str = Field(..., min_length=8, max_length=50)  # Password length constraints
     temp_face_id: UUID
 
-    # gender field upper to lower case conversion
+    # Accepts any letter case for gender
     @field_validator("gender", mode="before")
     @classmethod
     def normalize_gender(cls, v):
-        return v.capitalize() # "Male" → "male" automatically
+        return v.capitalize() # "male" or "MALE" becomes "Male"
     
     # Password complexity validation using regex
     @field_validator("password", mode="before")

@@ -16,7 +16,7 @@ logger = logging.getLogger(__name__)
 http_bearer = HTTPBearer(auto_error=False)
 
 # FastAPI dependency: extracts and validates the bearer token, returns the authenticated user
-async def get_current_user(credentials: HTTPAuthorizationCredentials = Depends(http_bearer), db : Session = Depends(db.get_db)):
+async def get_current_user(credentials: HTTPAuthorizationCredentials = Depends(http_bearer), db : Session = Depends(db.get_db, scope="function")):
     # No Authorization header: HTTPBearer(auto_error=False) gives None -> 401, not a crash
     if credentials is None:
         raise UserNotAuthenticated("Not authenticated, please login")

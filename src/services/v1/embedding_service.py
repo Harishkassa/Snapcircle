@@ -10,7 +10,8 @@ logger = logging.getLogger(__name__)
 
 async def generate_embedding(cropped_face_image) -> list[float]:
     """
-    cropped_face_image: numpy array (BGR), already RetinaFace se crop kiya hua face.
+    Turns a face into 512 numbers. Returns None if no face is found.
+    cropped_face_image: numpy array (BGR) of a face already cropped with RetinaFace.
     """
     try:
         # Runs the CPU-bound model inference in a threadpool to avoid blocking the event loop

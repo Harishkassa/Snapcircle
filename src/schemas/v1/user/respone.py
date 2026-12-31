@@ -32,3 +32,7 @@ class UserResponse(UserBase):
     profile_photo_id : Optional[UUID] = None
 
     model_config = ConfigDict(from_attributes=True)
+
+# What users see about themselves on their profile page
+class OwnProfileResponse(UserResponse):
+    last_scan: Optional[datetime] = None  # when the current face scan was saved, in UTC

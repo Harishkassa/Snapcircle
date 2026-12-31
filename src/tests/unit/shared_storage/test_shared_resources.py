@@ -83,7 +83,7 @@ async def test_fake_content_type_but_wrong_magic_bytes_rejected():
 
 
 async def test_file_exceeds_max_size_rejected():
-    # 6MB ka fake file (MAX_SIZE 5MB hai)
+    # A fake 6 MB file; the limit is 5 MB
     large_bytes = b"\xff\xd8\xff" + (b"a" * (6 * 1024 * 1024))
     upload_file = UploadFile(filename="large.jpg", file=io.BytesIO(large_bytes))
     upload_file.headers = {"content-type": "image/jpeg"}

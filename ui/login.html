@@ -5,30 +5,41 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Log in – SnapCircle</title>
 <link rel="icon" href="data:,">
-<link rel="stylesheet" href="/ui/css/style.css">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600;700;800&display=swap">
+<link rel="stylesheet" href="/ui/css/style.css?v=2">
 </head>
 <body>
-<main class="narrow">
-<h1>Log in</h1>
-<form class="card" id="form">
-  <label>Email <input id="email" type="email" required autocomplete="username"></label>
-  <label>Password <input id="password" type="password" required autocomplete="current-password"></label>
-  <fieldset>
-    <legend>Send my code by</legend>
-    <label><input type="radio" name="channel" value="email" checked>Email</label>
-    <label><input type="radio" name="channel" value="mobile">SMS</label>
-  </fieldset>
-  <button class="wide">Send code</button>
-  <p id="have" hidden style="margin:14px 0 0"><a href="/users/verify-otp">I already have a code</a></p>
+<main class="split">
+<section><a class="brand" href="/"><svg width="28" height="28" viewBox="0 0 28 28" aria-hidden="true"><circle cx="14" cy="14" r="11.5" fill="none" stroke="#c81458" stroke-width="4" stroke-dasharray="58 14"/><circle cx="14" cy="14" r="4.5" fill="currentColor"/></svg>SnapCircle</a>
+<div class="box stack">
+<div><h1>Welcome back</h1><p class="mute">Log in to see your photos.</p></div>
+<form class="stack" id="form">
+<div><label for="email">Email</label><input id="email" type="email" required autocomplete="username" placeholder="you@example.com"></div>
+<div class="secret"><label for="password">Password</label><input id="password"  type="password" required autocomplete="current-password"><button type="button" class="text" id="show" aria-pressed="false">Show</button></div>
+<fieldset><legend>Send my code by</legend><div class="switch">
+<label><span><input class="sr" type="radio" name="channel" value="email" checked>Email</span></label>
+<label><span><input class="sr" type="radio" name="channel" value="mobile">SMS</span></label></div></fieldset>
+<button class="wide" type="submit">Send code</button>
+<p id="have" class="center" hidden><a href="/users/verify-otp">I already have a code</a></p>
 </form>
-<p><a href="/users/forgot-password">Forgot password?</a></p>
-<p>New here? <a href="/users/face-capture">Register</a></p>
+<p class="center"><a href="/users/forgot-password">Forgot password?</a></p>
+<p class="center mute">New here? <a href="/users/face-capture">Create account</a></p>
+</div></section>
+<div class="pic"><img src="/ui/img/beach.svg" alt="Four friends on a beach at sunset" style="object-position:60% 50%"></div>
 </main>
 <script type="module">
-import { $, api, home, onSubmit, session, store } from "/ui/js/api.js";
+import { $, api, home, onSubmit, session, store } from "/ui/js/api.js?v=2";
 
 if (session.user) location.replace(home());
 $("email").value = store.get("email") || "";
+
+$("show").addEventListener("click", () => {
+  const hidden = $("password").type === "password";
+  $("password").type = hidden ? "text" : "password";
+  $("show").textContent = hidden ? "Hide" : "Show";
+  $("show").setAttribute("aria-pressed", hidden);
+});
 
 onSubmit($("form"), async () => {
   const email = $("email").value.trim();

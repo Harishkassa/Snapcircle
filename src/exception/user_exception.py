@@ -10,26 +10,26 @@ class UserAlreadyExistsException(CustomBaseException):
         super().__init__(message, status_code = 409)
 
 class UserNotAuthenticated(CustomBaseException):
-    """Triggered when user is not authenticated"""
+    """Raised when the user is not logged in"""
     def __init__(self, message = "Not authenticate please login"):
         super().__init__(message, status_code=401)
 
 class UserUnauthorizedException(CustomBaseException):
-    """Triggered when user unauthorized"""
+    """Raised when the user is not allowed to do this"""
     def __init__(self, message = "Server understands the request but refuses to authorize it."):
         super().__init__(message, status_code = 403)
 
 class InvalidCredentialsException(CustomBaseException):
-    """Triggered when credentials is not valid"""
+    """Raised when the username, email or password is wrong"""
     def __init__(self, message = "invalid Credentials"):
         super().__init__(message, status_code=400)
 
 class ProfilePhotoNotFound(CustomBaseException):
-    """Triggered when profile photo is not found"""
+    """Raised when the profile photo does not exist"""
     def __init__(self, message = "Profile photo not found"):
         super().__init__(message, status_code=404)
 
 class FaceExpiredException(CustomBaseException):
-    """Triggered when img byes not found"""
+    """Raised when the captured face is no longer in Redis, so a new capture is needed"""
     def __init__(self, message = "face may expired or not found"):
         super().__init__(message, status_code=400)

@@ -20,7 +20,7 @@ class RedisConnection:
     def __init__(self):
         self.redis_client = None
 
-    # for async redis connection
+    # Opens the connection pool; tries 3 times before giving up
     @retry(stop=stop_after_attempt(3), wait=wait_exponential(multiplier=1, min=2, max=10), reraise=True)
     async def connect(self):
         try:
@@ -144,7 +144,7 @@ class RedisConnection:
         try:
             return await self.redis_client.set(f"temp_face:{id}",
                                                data,
-                                               ex=ttl_seconds  # TTL - Redis khud expire kar dega)
+                                               ex=ttl_seconds  # Redis deletes the face by itself after this time
             )
         except Exception as e:
             logger.error(f"Redis connection failed error: {str(e)}", exc_info=True)

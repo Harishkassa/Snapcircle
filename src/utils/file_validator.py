@@ -5,8 +5,8 @@ class FileValidator:
     ALLOWED_CONTENT_TYPES = {"image/jpeg", "image/png"}
     MAX_SIZE = 5 * 1024 * 1024
     
-    # for single file uploading but did not use this, we use websocket, liveness detection and frame quality real time
-    # temporary
+    # Quick check of one file: the type the client claims, and the size.
+    # Used for an event's group photo; event photos go through the stricter PhotosValidator below.
     async def _validate_single(self, file: UploadFile) -> UploadFile:
         if file.content_type not in self.ALLOWED_CONTENT_TYPES:
             raise HTTPException(
@@ -23,7 +23,7 @@ class FileValidator:
         return file
 
     
-    # for temporary (single file upload at registeration)
+    # Lets FastAPI use the object as a dependency: Depends(filevalidator)
     async def __call__(self, uploaded_file: UploadFile = File(...)) -> UploadFile:
         return await self._validate_single(uploaded_file)
     
@@ -114,7 +114,7 @@ class PhotosValidator():
         return None
 
 
-    # multiple images upload at event group 
+    # Checks every photo of an event upload; one bad file rejects the whole request
     async def __call__(self, uploaded_photo_file: List[UploadFile] = File(...)) -> List[UploadFile]:
         validated_files = []
         for file in uploaded_photo_file:

@@ -5,16 +5,19 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Admin – SnapCircle</title>
 <link rel="icon" href="data:,">
-<link rel="stylesheet" href="/ui/css/style.css">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600;700;800&display=swap">
+<link rel="stylesheet" href="/ui/css/style.css?v=2">
 </head>
 <body>
 <main>
 <h1>Admin</h1>
-<section class="card" id="users"><h2>Users</h2></section>
-<section class="card" id="events"><h2>Events</h2></section>
+<div class="tabs" role="tablist" style="margin:8px 0 10px"><button role="tab" id="tab-users" aria-controls="users" aria-selected="true">Users</button><button role="tab" id="tab-events" aria-controls="events" aria-selected="false">Events</button></div>
+<section id="users"></section>
+<section id="events" hidden></section>
 </main>
 <script type="module">
-import { $, api, busy, el, start } from "/ui/js/api.js";
+import { $, api, busy, day, el, start } from "/ui/js/api.js?v=2";
 
 await start({ role: "Admin" });
 const PAGE = 20;
@@ -23,12 +26,12 @@ function table(box, path, columns) {
   let skip = 0;
   const body = el("tbody");
   const note = el("span", { className: "mute small", role: "status" });
-  const back = el("button", { className: "plain", textContent: "Previous", disabled: true });
-  const next = el("button", { className: "plain", textContent: "Next", disabled: true });
+  const back = el("button", { className: "plain low", textContent: "Previous", disabled: true });
+  const next = el("button", { className: "plain low", textContent: "Next", disabled: true });
   box.append(
     el("div", { className: "scroll" }, el("table", {},
       el("thead", {}, el("tr", {}, ...columns.map(([title]) => el("th", { textContent: title })))), body)),
-    el("div", { className: "row", style: "margin-top:12px" }, back, next, note));
+    el("div", { className: "row between", style: "margin-top:20px" }, note, el("div", { className: "row" }, back, next)));
 
   async function load(from) {
     const rows = await api(`${path}?skip=${from}&limit=${PAGE + 1}`);   // one extra row tells if there is a next page
@@ -49,7 +52,14 @@ function table(box, path, columns) {
 }
 
 table($("users"), "/users/", [["Username", r => r.username], ["Email", r => r.email_id], ["Mobile", r => r.mobile_number], ["Role", r => r.role_name]]);
-table($("events"), "/events/", [["Name", r => r.event_name], ["Location", r => r.location], ["Date", r => new Date(r.date).toLocaleDateString()], ["Code", r => r.code]]);
+table($("events"), "/events/", [["Name", r => r.event_name], ["Place", r => r.location], ["Date", r => day(r.date)], ["Code", r => r.code]]);
+
+for (const name of ["users", "events"]) $("tab-" + name).addEventListener("click", () => {
+  for (const other of ["users", "events"]) {
+    $("tab-" + other).setAttribute("aria-selected", other === name);
+    $(other).hidden = other !== name;
+  }
+});
 </script>
 </body>
 </html>

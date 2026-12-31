@@ -25,12 +25,12 @@ class EventPhotosCreate(EventPhotosBase):
 
 # Model for event members, extending JoinedEventsResponse
 class EventParticipants(JoinedEventsResponse):
-    event_id : Optional[UUID]  # Optional event identifier
-    username: Optional[str]  # Optional username field
+    event_id : Optional[UUID]
+    username: Optional[str]
 
 # Schema for event join request
 class EventJoin(BaseModel):
-    event_code: str = Field(..., max_length=30, pattern=r"^[a-z]{4}-[a-z]{4}-[a-z]{4}$")  # Event code with validation
+    event_code: str = Field(..., max_length=30, pattern=r"^[a-z]{4}-[a-z]{4}-[a-z]{4}$")  # Format: abcd-efgh-ijkl
 
 class EventOrganizerAdd(BaseModel):
     user_id: UUID

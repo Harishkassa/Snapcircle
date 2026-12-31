@@ -20,7 +20,7 @@ from src.models import (
     GroupPhoto, 
     EventParticipant, 
 )
-from src.utils import GenerateEventCode, MIN_CONFIDENCE, MATCH_THRESHOLD, find_best_match, make_thumbnail
+from src.utils import GenerateEventCode, MIN_CONFIDENCE, MATCH_THRESHOLD, make_thumbnail
 
 from src.services.v1.face_service import crop_face
 from src.services.v1.multiple_face_embed_service import dispatch_batch_photo_tasks
@@ -30,6 +30,7 @@ logger = logging.getLogger(__name__)
 # Uploaded files are saved under server-generated names only. The client's filename is never used
 # in a path, which prevents path traversal (e.g. "../../x.jpg") and odd extensions (e.g. ".exe").
 ALBUM_DIR = "static/albums"
+GROUP_PHOTO_DIR = "group_photo"
 _IMAGE_EXTENSIONS = {"image/jpeg": ".jpg", "image/png": ".png"}
 
 def _image_extension(content_type: Optional[str], data: bytes = b"") -> str:
@@ -54,7 +55,7 @@ class EventService:
         
     async def create_event(self, event_create_data, uploaded_group_photo, organizer_id: UUID) -> Event:
 
-        self.upload_dir = "group_photo"
+        self.upload_dir = GROUP_PHOTO_DIR
         if not os.path.exists(self.upload_dir):
             os.makedirs(self.upload_dir)
 
@@ -177,7 +178,7 @@ class EventService:
         await self.event_repo.update_member_count(event_id=event_id, delta=-1)
         logger.info(f"Successfully Removed the Participat")
 
-    # Removes a co-organizer; caller must be the main organizer or another co-organizer
+    # Removes a co-organizer; caller must be the main organizer, or that co-organizer themselves
     async def remove_co_organizer(self, user_id : UUID, event_id : UUID, co_organizer_id : UUID):
         
         event, _ = await self.check_eligibility(event_id=event_id, user_id=user_id)
@@ -240,6 +241,18 @@ class EventService:
 
         await self.ep_write_repo.add_event_participant(user_id=user_id, event=event)
         await self.event_repo.update_member_count(event_id=event.event_id, delta=1)
+        await self._match_earlier_photos(user_id=user_id, event_id=event.event_id)
+
+    # Photos are matched when they are uploaded, so a member who joins later would miss the earlier ones.
+    # Their faces are saved: only the comparison runs again here, not the face detection.
+    async def _match_earlier_photos(self, user_id: UUID, event_id: UUID) -> None:
+
+        user_embedding = await self.event_repo.get_user_embedding(user_id)
+        if user_embedding is None:
+            return
+
+        matched = await self.event_repo.match_unmatched_faces(event_id, user_id, user_embedding, MATCH_THRESHOLD)
+        logger.info(f"Matched {matched} earlier faces for a new member of event {event_id}")
 
     async def get_joined_events(self, user_id: UUID, skip: int = 0, limit: int = 100) -> list["EventParticipant"]:
     
@@ -294,9 +307,6 @@ class EventService:
         Processes ONE photo: detect faces, generate embeddings, match, save to DB.
         Called once per photo by the Celery task.
         """
-        # Pull all known face embeddings for this event to match against
-        candidates = await self.event_repo.get_all_embeddings_for_event(event_id)
-
         photo_type = file_path.split(".")[-1].lower()
 
         photo_record = await self.insert_event_photo(
@@ -325,7 +335,7 @@ class EventService:
                 # Embedding generation failed for this face — skip it, don't fail the whole photo
                 continue
 
-            matched_user_id = find_best_match(embedding, candidates, threshold=MATCH_THRESHOLD)
+            matched_user_id = await self.event_repo.find_matching_member(event_id, embedding, MATCH_THRESHOLD)
 
             await self.insert_detected_face(
                 event_photo_id=photo_record.event_photo_id,
@@ -357,6 +367,23 @@ class EventService:
         file_path = os.path.join(ALBUM_DIR, photo.photo_url.replace("\\", "/").rsplit("/", 1)[-1])
         if not os.path.isfile(file_path):
             logger.error(f"File of event photo {event_photo_id} is missing on disk")
+            raise EventPhotoNotFoundException()
+        return await self._get_thumbnail_file(file_path) if thumbnail else file_path
+
+    # Returns the file path of the event's group photo; every member may see it
+    async def get_group_photo_file(self, event_id: UUID, user_id: UUID, thumbnail: bool = False) -> str:
+
+        event = await self.event_repo.get_event_by_id(event_id)   # 404 if missing
+        if not await self.is_event_member(event_id=event_id, user_id=user_id):
+            raise UserUnauthorizedException("Only event members can view photos")
+
+        if event.group_photo is None:
+            raise EventPhotoNotFoundException()
+
+        # Only the file name is taken from the stored path, so the result always stays inside GROUP_PHOTO_DIR
+        file_path = os.path.join(GROUP_PHOTO_DIR, event.group_photo.photo_url.replace("\\", "/").rsplit("/", 1)[-1])
+        if not os.path.isfile(file_path):
+            logger.error(f"Group photo file of event {event_id} is missing on disk")
             raise EventPhotoNotFoundException()
         return await self._get_thumbnail_file(file_path) if thumbnail else file_path
 

@@ -103,7 +103,7 @@ class EventRepository:
     @handle_db_errors("get_event_by_name")  
     async def get_event_by_name(self, event_name : str, user_id : UUID) -> list[Event]:
     
-        # Modern SQLAlchemy 2.0 Pattern matching your template
+        # Events the user has joined whose name contains the text, at most 10
         stmt = (select(Event)
                 .join(EventParticipant, EventParticipant.event_id == Event.event_id)
                 .options(selectinload(Event.group_photo))
@@ -204,23 +204,53 @@ class EventRepository:
         logger.info("Save detected face added into Detected face table")
         await self.db.flush()
 
-    @handle_db_errors("get_all_embeddings_for_event")
-    async def get_all_embeddings_for_event(self, event_id: UUID) -> list[tuple[UUID, list[float]]]:
-        """
-        Fetches (user_id, embedding) pairs for every user registered/participating
-        in this event, joining through ProfilePhoto for the embedding.
+    @handle_db_errors("get_user_embedding")
+    async def get_user_embedding(self, user_id: UUID) -> Optional[list[float]]:
 
-        ADJUST: replace EventParticipant with your actual participant/registration
-        model name and the correct join condition.
-        """
+        stmt = select(ProfilePhoto.embedding).where(ProfilePhoto.user_id == user_id)
+        return (await self.db.scalars(stmt)).first()
+
+    # Gives a member every face in this event's photos that is similar enough and belongs to nobody yet.
+    # Compares all of them, so no photo is missed.
+    @handle_db_errors("match_unmatched_faces")
+    async def match_unmatched_faces(self, event_id: UUID, user_id: UUID, embedding: list[float], threshold: float) -> int:
+
+        event_photos = select(EventPhoto.event_photo_id).where(EventPhoto.event_id == event_id)
+        result = await self.db.execute(
+            update(DetectedFace)
+            .where(
+                DetectedFace.event_photo_id.in_(event_photos),
+                DetectedFace.matched_user_id.is_(None),
+                DetectedFace.embedding.cosine_distance(embedding) <= 1 - threshold,   # distance = 1 - similarity
+            )
+            .values(matched_user_id=user_id)
+            .execution_options(synchronize_session=False)
+        )
+        return result.rowcount
+
+    # The event member whose registered face is the closest to this one, or None if nobody is similar enough
+    @handle_db_errors("find_matching_member")
+    async def find_matching_member(self, event_id: UUID, embedding: list[float], threshold: float) -> Optional[UUID]:
+
+        # For this transaction only. The index is approximate: look at more faces than the default 40,
+        # and keep looking when the closest ones are not members of this event.
+        await self.db.execute(select(
+            func.set_config("hnsw.ef_search", "200", True),
+            func.set_config("hnsw.iterative_scan", "strict_order", True),
+        ))
+
+        distance = ProfilePhoto.embedding.cosine_distance(embedding)
         stmt = (
-            select(ProfilePhoto.user_id, ProfilePhoto.embedding)
+            select(ProfilePhoto.user_id, distance.label("distance"))
             .join(EventParticipant, EventParticipant.user_id == ProfilePhoto.user_id)
             .where(
                 EventParticipant.event_id == event_id,
                 ProfilePhoto.embedding.isnot(None),
             )
+            .order_by(distance)
+            .limit(1)
         )
-        result = await self.db.execute(stmt)
-        rows = result.all()
-        return [(row.user_id, row.embedding) for row in rows]
+        closest = (await self.db.execute(stmt)).first()
+        if closest is None or closest.distance > 1 - threshold:
+            return None
+        return closest.user_id

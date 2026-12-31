@@ -13,16 +13,18 @@ from src.db import db
 
 from src.services.v1 import UserService, EventService, EmailService
  
-async def get_user_repo(session: AsyncSession = Depends(db.get_db)) -> UserRepository:
+# scope="function" saves the changes before the answer is sent. The default ("request") saves them after it,
+# so the user could read "done" before the data is there, or even when saving failed.
+async def get_user_repo(session: AsyncSession = Depends(db.get_db, scope="function")) -> UserRepository:
     return UserRepository(db=session)
 
-async def get_event_repo(session: AsyncSession = Depends(db.get_db)) -> EventRepository:
+async def get_event_repo(session: AsyncSession = Depends(db.get_db, scope="function")) -> EventRepository:
     return EventRepository(db=session)
 
-async def get_event_participant_read_repo(session: AsyncSession = Depends(db.get_db)) -> EventParticipantReadRepository:
+async def get_event_participant_read_repo(session: AsyncSession = Depends(db.get_db, scope="function")) -> EventParticipantReadRepository:
     return EventParticipantReadRepository(db=session)
 
-async def get_event_participant_write_repo(session: AsyncSession = Depends(db.get_db)) -> EventParticipantWriteRepository:
+async def get_event_participant_write_repo(session: AsyncSession = Depends(db.get_db, scope="function")) -> EventParticipantWriteRepository:
     ep_read_repo = EventParticipantReadRepository(db=session)
     event_repo = EventRepository(db=session)
     return EventParticipantWriteRepository(db=session, ep_read_repo=ep_read_repo, event_repo=event_repo)

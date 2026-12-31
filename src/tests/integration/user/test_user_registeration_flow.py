@@ -13,7 +13,7 @@ from src.schemas.v1 import UpdateProfilePhoto
 async def test_register_user_creates_user_and_profile_photo(
     fake_user_repo, fake_db_session, fake_redis, fake_user_service, mock_generate_embedding
 ):
-    # Redis mein pehle se face daal do (jaisa WebSocket flow real mein karta hai)
+    # Put a face in Redis first, as the face-capture WebSocket does in the real flow
     dummy_frame = np.random.randint(0, 255, (112, 112, 3), dtype=np.uint8)
     _, buffer = cv2.imencode(".jpg", dummy_frame)
     face_b64 = base64.b64encode(buffer).decode("utf-8")
