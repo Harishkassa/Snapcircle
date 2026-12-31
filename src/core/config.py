@@ -19,12 +19,12 @@ class Settings(BaseSettings):
     POSTGRES_DB: str
     TESTPOSTGRES_DB: str
 
-    # Assemble Database URL dynamically (Production pattern)
+    # Database URL, built from the parts above
     @computed_field
     @property
     def SQLALCHEMY_DATABASE_URI(self) -> PostgresDsn:
         return MultiHostUrl.build(
-            scheme="postgresql+asyncpg", # Using standard enterprise async/sync driver pattern
+            scheme="postgresql+asyncpg", # async driver
             username=self.POSTGRES_USER,
             password=self.POSTGRES_PASSWORD,
             host=self.POSTGRES_HOST,
@@ -36,7 +36,7 @@ class Settings(BaseSettings):
     @property
     def SQLALCHEMY_TEST_DATABASE_URI(self) -> PostgresDsn:
         return MultiHostUrl.build(
-            scheme="postgresql+asyncpg", # Using standard enterprise async/sync driver pattern
+            scheme="postgresql+asyncpg", # async driver
             username=self.POSTGRES_USER,
             password=self.POSTGRES_PASSWORD,
             host=self.POSTGRES_HOST,

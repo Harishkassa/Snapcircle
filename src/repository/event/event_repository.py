@@ -103,7 +103,7 @@ class EventRepository:
     @handle_db_errors("get_event_by_name")  
     async def get_event_by_name(self, event_name : str, user_id : UUID) -> list[Event]:
     
-        # Modern SQLAlchemy 2.0 Pattern matching your template
+        # Events the user has joined whose name contains the text, at most 10
         stmt = (select(Event)
                 .join(EventParticipant, EventParticipant.event_id == Event.event_id)
                 .options(selectinload(Event.group_photo))

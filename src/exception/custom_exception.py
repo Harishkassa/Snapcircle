@@ -41,7 +41,7 @@ def handle_db_errors(operation_name: str):
 
 def register_exception_handlers(app : FastAPI):
 
-    """Binds exception catchers to the FastAPI application instance."""
+    """Turns exceptions into JSON error responses"""
     @app.exception_handler(CustomBaseException)
     async def customer_exception_handler(request : Request, exc : CustomBaseException):
         logger.error(f"Application error on {request.url.path} : {exc.message}", exc_info=True)
@@ -50,7 +50,7 @@ def register_exception_handlers(app : FastAPI):
             content={"Success": False, "error": exc.message}    
         )
         
-    """Captures unexpected system-level crashes safely without leaking code traces to public"""
+    """Any other crash: the details go to the log, the client gets only a general message"""
     @app.exception_handler(Exception)
     async def global_unhandled_exception_handler(request : Request, exc : Exception):
         logger.error(f"Unhandled System Crash on {request.url.path} : {str(exc)}", exc_info=True)               

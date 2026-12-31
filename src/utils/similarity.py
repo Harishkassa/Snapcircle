@@ -1,6 +1,6 @@
 from src.utils import *
 
-# FILE: src/utils/similarity.py (add this function, keep existing cosine_similarity as-is)
+# Used by scripts/evaluate_match_threshold.py. The app itself compares faces in PostgreSQL (pgvector).
 
 def cosine_similarity(embedding_a: list[float], embedding_b: list[float]) -> float:
     a = np.array(embedding_a)

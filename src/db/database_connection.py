@@ -17,7 +17,7 @@ event.listen(Base.metadata, "before_create", DDL("CREATE EXTENSION IF NOT EXISTS
 
 class DatabaseConnection:
     """
-        This helps to intialize the setup of database engine, session for connection and Base class
+        Creates the database engine and the session factory used by the API and the worker
     """
     def __init__(self):
         try:
@@ -32,13 +32,13 @@ class DatabaseConnection:
                 pool_timeout= 30,
                 pool_recycle= 1800,
 
-                # for Production
+                # Test a pooled connection before using it, in case the database closed it
                 pool_pre_ping= True,
 
-                # performance / stability
+                # Set to True to print every SQL query
                 echo= False,
 
-                # Optional
+                # Give up on a query after 10 seconds
                 connect_args={
                     "command_timeout": 10
                 },
@@ -56,7 +56,7 @@ class DatabaseConnection:
             autoflush=False,
             autocommit=False,
         
-            # Better production behavior (avoid lazy reloading / refresh query again and again keeps the data usable) 
+            # Keep objects usable after a commit, without loading them again
             expire_on_commit=False
         )             
     # Test connection immediately during bootstrap
@@ -83,8 +83,7 @@ class DatabaseConnection:
                 await db.rollback()
                 raise
 
-            # finally: Not for this because async with SessionLocal() automatically context exit par session close kar deta hai
-            #     db.close()
+            # No finally/close needed: "async with" closes the session
 
 
 db = DatabaseConnection()

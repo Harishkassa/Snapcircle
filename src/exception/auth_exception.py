@@ -2,12 +2,12 @@ from src.exception import *
 
 # Otp related
 class FailedOtpGeneration(CustomBaseException):
-    """Triggered when Otp generation is failed"""
+    """Raised when an OTP cannot be generated"""
     def __init__(self, message = "Otp generation failed"):
         super().__init__(message, status_code=500)
 
 class OTPVerificationException(CustomBaseException):
-    """Triggerd when otp verification failed"""
+    """Raised when an OTP cannot be verified"""
     def __init__(self, message = "Failed to verify the otp"):
         super().__init__(message, status_code = 500)
 
@@ -17,12 +17,12 @@ class InvalidOTPException(OTPVerificationException):
         CustomBaseException.__init__(self, message, status_code = 400)
 
 class OTPHashingException(CustomBaseException):
-    """Triggered when otp hashing failed"""
+    """Raised when an OTP cannot be hashed"""
     def __init__(self, message = "Unable to hash the otp"):
         super().__init__(message, status_code = 500)
 
 class OTPRateLimitException(CustomBaseException):
-    """Triggered when an OTP is requested again before the cooldown ends"""
+    """Raised when an OTP is requested again before the cooldown ends"""
     def __init__(self, message = "You already got an email please check!"):
         super().__init__(message, status_code = 429)
 
@@ -32,60 +32,60 @@ class OTPExpiredException(CustomBaseException):
 
 # Password related
 class PasswordHashingException(CustomBaseException):
-    """Triggered when pwd hashing failed"""
+    """Raised when a password cannot be hashed"""
     def __init__(self, message = "Failed to hashing the password"):
         super().__init__(message, status_code = 500)
 
 class PasswordVerificationException(CustomBaseException):
-    """Triggered when pwd verification failed"""
+    """Raised when a password cannot be checked"""
     def __init__(self, message = "Failed to verify the password"):
         super().__init__(message, status_code = 500)
 
 # Jwt related
 class JWTVerificationfailedException(CustomBaseException):
-    """Triggered when jwt token verification failed"""
+    """Raised when an access token is invalid"""
     def __init__(self, message= "Failed to verify the jwt token"):
         super().__init__(message, status_code = 401)
 
 class JWTCreationfailedException(CustomBaseException):
-    """Triggered when jwt token creation failed"""
+    """Raised when an access token cannot be created"""
     def __init__(self, message = "Unable to create the Jwt token, token creation failed:"):
         super().__init__(message, status_code = 500)
 
 # Email related
 class EmailDeliveryException(CustomBaseException):
-    """Triggered when email sending operations fail."""
+    """Raised when an email cannot be sent"""
     def __init__(self, message = "Email delivery connection failed"):
         super().__init__(message, status_code = 502)
 
 class EmailException(CustomBaseException):
-    """Triggered when wrong request we get."""
+    """Raised when the email can't be built or the SMTP login is not set"""
     def __init__(self, message = "Failed to send email."):
         super().__init__(message, status_code = 400)
 
 # SMS related
 class SMSDeliveryException(CustomBaseException):
-    """Triggered when sms sending operations fail (transient, retry-worthy)."""
+    """Raised when an SMS fails for a temporary reason, so it is worth trying again"""
     def __init__(self, message = "SMS delivery connection failed"):
         super().__init__(message, status_code = 502)
 
 class SMSException(CustomBaseException):
-    """Triggered when sms request itself is bad (invalid number, missing creds - don't retry)."""
+    """Raised when the SMS request itself is bad (invalid number, missing credentials); don't retry"""
     def __init__(self, message = "Failed to send sms."):
         super().__init__(message, status_code = 400)
 
 class MissingRefreshToken(CustomBaseException):
-    """Triggered when Refresh token is missing"""
+    """Raised when the refresh token is missing"""
     def __init__(self, message = "Missing refresh token."):
         super().__init__(message, status_code = 401)
 
 class InvalidRefreshToken(CustomBaseException):
-    """Triggered when Refresh token is invalid"""
+    """Raised when the refresh token is invalid"""
     def __init__(self, message = "Invalid refresh token."):
         super().__init__(message, status_code = 401)
 
 class ExpiredRefreshToken(CustomBaseException):
-    """Triggered when Refresh token is expired"""
+    """Raised when the refresh token has expired"""
     def __init__(self, message = "Expired refresh token."):
         super().__init__(message, status_code = 401)
 

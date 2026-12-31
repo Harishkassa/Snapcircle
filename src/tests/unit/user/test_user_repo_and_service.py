@@ -23,7 +23,7 @@ async def test_create_user(fake_user_repo, create_test_user):
 
     new_user = create_test_user
     
-    assert new_user.user_id is not None          # DB ne auto ID diya
+    assert new_user.user_id is not None          # the id was generated when saving
     assert new_user.email_id == "haribhaikassa3@gmail.com"
     assert new_user.username == "Harish451"
     assert new_user.password == "hashed_dummy_value"   
@@ -50,7 +50,7 @@ async def test_update_pwd(fake_user_repo, create_test_user, create_test_user_2):
     
 #     await fake_user_service.log_out(fake_response, token, refresh_token)
 
-#     # Verify token blacklist mein save hua
+#     # The token is saved in the blacklist
 #     is_blacklisted = await redisconnection.is_token_blacklisted(token)
 
 #     assert is_blacklisted is True
@@ -86,7 +86,7 @@ async def test_update_username_duplicate(fake_db_session, fake_user_repo, create
     new_user = create_test_user
     random_user = create_test_user_2
 
-    rollback_spy = mocker.spy(fake_db_session, "rollback")  # patch nahi, spy — real rollback bhi chalega
+    rollback_spy = mocker.spy(fake_db_session, "rollback")  # a spy, not a patch: the real rollback still runs
 
     with pytest.raises(UserAlreadyExistsException):
         await fake_user_repo.update_username(new_user, random_user.username)
@@ -103,9 +103,9 @@ async def test_session_active_after_error(fake_db_session, fake_user_repo, creat
         await fake_user_repo.update_username(new_user, random_user.username)
 
     # Check 1: is_active flag
-    print("Session active:", fake_db_session.is_active)  # False agar failed-transaction state mein hai
+    print("Session active:", fake_db_session.is_active)  # False if the transaction is broken
 
-    # Check 2: dummy query — real proof
+    # Check 2: a simple query proves the session still works
 
     try:
         await fake_db_session.execute(text("SELECT 1"))
@@ -158,7 +158,7 @@ async def test_refresh_reused_token_revokes_family_and_raises(
         await fake_user_service.refresh(fake_response, refresh_token=raw_refresh_token)
 
     # Assert entire family got revoked
-    family_tokens = await fake_user_repo.get_all_by_family(family_id=record.family_id)  # add helper if needed
+    family_tokens = await fake_user_repo.get_all_by_family(family_id=record.family_id)
     assert all(t.revoked for t in family_tokens)
 
 async def test_refresh_expired_token_raises_401(
@@ -203,4 +203,4 @@ async def test_refresh_success_rotates_token_and_returns_access_token(
     assert old_record_after.revoked is True
 
     # New cookie was set
-    fake_response.set_cookie.assert_called_once()  # or match set_refresh_cookie's exact call
+    fake_response.set_cookie.assert_called_once()

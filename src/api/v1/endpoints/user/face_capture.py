@@ -146,7 +146,7 @@ async def face_capture_ws(websocket: WebSocket):
             # Once enough consecutive good frames are collected, lock in the best one and persist it
             if session.is_locked():
         
-                # face image ko base64 mein convert karo (numpy array -> jpeg bytes -> base64)
+                # Convert the face image to base64 text for Redis (numpy array -> JPEG bytes -> base64)
                 success, jpeg_buffer = cv2.imencode(".jpg", session.best_frame)
                 if not success:
                     await websocket.send_json(build_feedback("error", message="Encoding failed"))
@@ -154,7 +154,7 @@ async def face_capture_ws(websocket: WebSocket):
 
                 face_b64 = base64.b64encode(jpeg_buffer).decode("utf-8")
 
-                temp_face_id = session.session_id  # unique key
+                temp_face_id = session.session_id  # unique key for this capture
 
                 # Cache the locked face temporarily in Redis (auto-expires after FACE_TTL_SECONDS)
                 await redisconnection.set_expiration(temp_face_id, face_b64, FACE_TTL_SECONDS)

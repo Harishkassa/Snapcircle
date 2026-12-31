@@ -1,4 +1,3 @@
-# src/tests/unit/test_face_service.py
 
 import base64
 import cv2
@@ -54,4 +53,4 @@ def test_sharpness_score_returns_float():
 def test_resize_frame_changes_dimensions():
     dummy_frame = np.zeros((1000, 1000, 3), dtype=np.uint8)
     resized = resize_frame(dummy_frame)
-    assert resized.shape[0] <= 1000  # ya apna actual target size check karo
+    assert resized.shape[0] <= 1000  # never larger than the original

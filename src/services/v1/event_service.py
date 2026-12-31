@@ -177,7 +177,7 @@ class EventService:
         await self.event_repo.update_member_count(event_id=event_id, delta=-1)
         logger.info(f"Successfully Removed the Participat")
 
-    # Removes a co-organizer; caller must be the main organizer or another co-organizer
+    # Removes a co-organizer; caller must be the main organizer, or that co-organizer themselves
     async def remove_co_organizer(self, user_id : UUID, event_id : UUID, co_organizer_id : UUID):
         
         event, _ = await self.check_eligibility(event_id=event_id, user_id=user_id)

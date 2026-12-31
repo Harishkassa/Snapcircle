@@ -4,24 +4,23 @@ from logging.config import fileConfig
 from sqlalchemy.ext.asyncio import create_async_engine
 from alembic import context
 
-# ---- apna Base aur settings yahan import karo (apne actual path se) ----
-from src.db import Base            # <-- apna actual path daalo
+# The app's own tables and settings
+from src.db import Base
 from src import models
-from src.core.config import settings    # <-- apna actual path daalo
+from src.core.config import settings
 
 # this is the Alembic Config object, which provides
 # access to the values within the .ini file in use.
 config = context.config
 
 # Interpret the config file for Python logging.
-# This line sets up loggers basically.
 if config.config_file_name is not None:
     fileConfig(config.config_file_name)
 
-# add your model's MetaData object here for 'autogenerate' support
+# Alembic compares these tables with the database for --autogenerate
 target_metadata = Base.metadata
 
-# apna DB URL yahan se lo (async driver ke saath, e.g. postgresql+asyncpg://...)
+# Same database as the app (async driver: postgresql+asyncpg://...)
 DATABASE_URL = str(settings.SQLALCHEMY_DATABASE_URI)
 
 

@@ -375,7 +375,6 @@ class UserService:
             logger.warning("Forgot-password requested for an unknown email; nothing sent")
             return
         
-        # await self.repo.email_sending(user.email_id)
         otp = GenerateOtp.generate_otp()
         await redisconnection.save_otp_with_rate_limit(email_id=email_id, new_otp=otp)
         send_email_task.delay(email_id=email_id, otp=otp)
@@ -410,7 +409,7 @@ class UserService:
                 value=raw_token,
                 httponly=True,
                 secure=settings.COOKIE_SECURE,  # True by default (HTTPS only); false only for plain-http dev
-                samesite="strict",  # or "lax" if you need cross-site navigation flows
+                samesite="strict",  # never sent from another site, which blocks CSRF
                 max_age=settings.REFRESH_TOKEN_EXPIRE_DAYS * 24 * 3600,
                 path=REFRESH_COOKIE_PATH,        # covers /users/auth/* and /users/logout
             )

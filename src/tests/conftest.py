@@ -1,4 +1,4 @@
-# tests/conftest.py
+# Fixtures shared by all tests
 from contextlib import asynccontextmanager
 import io
 import fakeredis.aioredis as fkredis
@@ -21,7 +21,7 @@ from src.repository.user import UserRepository
 from src.repository.event import EventRepository, EventParticipantReadRepository, EventParticipantWriteRepository
 from src.schemas.v1 import UserCreate, EventCreate
 from src.services.v1 import UserService, EventService
-from src.db import Base  # tumhara SQLAlchemy declarative Base
+from src.db import Base
 
 
 def make_real_jpeg_bytes(width=50, height=50, color=(255, 0, 0)):
@@ -32,13 +32,13 @@ def make_real_jpeg_bytes(width=50, height=50, color=(255, 0, 0)):
 
 @pytest_asyncio.fixture
 async def fake_db_session():
-    # In-memory SQLite, async driver (aiosqlite) ke saath
+    # The real PostgreSQL test database (TESTPOSTGRES_DB); every table in it is dropped at the end
     engine = create_async_engine(
         str(settings.SQLALCHEMY_TEST_DATABASE_URI),   
         echo=False,
     )
 
-    # Tables create karo isi engine pe (fresh DB har test ke liye)
+    # Every test starts with new, empty tables
     async with engine.begin() as conn:
         await conn.run_sync(Base.metadata.create_all)
 
@@ -55,11 +55,11 @@ async def fake_db_session():
             await session.rollback()
             raise
 
-    # # Cleanup — tables drop karo taaki next test fresh mile
+    # Cleanup: drop the tables, so the next test starts empty
     async with engine.begin() as conn:
         await conn.run_sync(Base.metadata.drop_all)
 
-    # Cleanup — engine dispose karo
+    # Cleanup: close the connections
     await engine.dispose()
 
 

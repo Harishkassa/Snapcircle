@@ -44,7 +44,7 @@ async def update_profile_photo(
     current_user: UserRegister = Depends(get_current_user),
     service: UserService = Depends(get_user_service)):
 
-    # Only regular "User" role can update their own profile photo
+    # Only the "User" role may update a profile photo
     if current_user.role_name != "User":
         raise HTTPException(status_code=403, detail="Forbidden")
     
@@ -62,9 +62,9 @@ async def list_users(
     skip: int = Query(0, ge=0, description="Records skip"),
     limit: int = Query(100, le=500, description="Max records"),
     current_user: UserRegister = Depends(get_current_user),
-    service: UserService = Depends(get_user_service),   # Closing add kiya
+    service: UserService = Depends(get_user_service),
 ):
-    # Restricted to "User" role only
+    # Only admins may list all users
     if current_user.role_name != "Admin":
         raise HTTPException(status_code=403, detail="Forbidden")
 

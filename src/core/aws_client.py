@@ -8,11 +8,11 @@ logger = logging.getLogger(__name__)
 
 class S3Service:
     """
-    TRUE Singleton — class-level attribute + guard check
-    Chahe kitni baar S3Service() call karo, connection sirf EK BAAR banega
+    S3 client shared by the whole process: the connection is created only once,
+    no matter how many times S3Service() is called. Not used by the app yet.
     """
 
-    # Class-level attributes (instance-level nahi) — sabhi objects ke beech shared
+    # Class-level, so every instance shares the same client
     _client = None
     _bucket_name = None
 
@@ -25,7 +25,7 @@ class S3Service:
 
         
         if S3Service._client is None:
-            # Enterprise timeout configuration to prevent hanging connections
+            # Timeouts, so a slow S3 call can't hang forever
             boto_config = Config(
                 connection_timeout=5,
                 read_timeout=10,
@@ -33,7 +33,7 @@ class S3Service:
             )
 
             try:
-                # Initialize the unified Boto3 S3 Client
+                # First instance: create the shared client
                 S3Service._client = boto3.client(
                     aws_access_key_id=settings.AWS_ACCESS_KEY_ID,
                     aws_secret_access_key=settings.AWS_SECRET_ACCESS_KEY,
@@ -47,7 +47,7 @@ class S3Service:
                 logger.critical(f"S3 Client initialization failed: {str(e)}", exc_info=True)
                 raise S3ClientInitException()
         
-        # Instance apna reference class-level attribute ki taraf point karega
+        # Every instance points to the shared client
         self.client = S3Service._client
         self.bucket_name = S3Service._bucket_name
         
