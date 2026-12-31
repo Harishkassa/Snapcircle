@@ -15,7 +15,7 @@
 <div class="facts">
 <div><span>Username</span><strong id="shown"></strong><button class="plain low" id="edit" hidden>Change</button></div>
 <div id="mail" hidden><span>Email</span><strong id="email"></strong></div>
-<div id="scan" hidden><span>Face scan</span><strong style="font-weight:400">Scan again if photos of you are being missed.</strong><a class="btn plain low" href="/users/face-capture?mode=update">Scan again</a></div>
+<div id="scan" hidden><span>Face scan</span><strong style="font-weight:400" id="scanned"></strong><a class="btn plain low" href="/users/face-capture?mode=update">Scan again</a></div>
 <div><button class="plain" id="out">Log out</button></div>
 </div>
 <dialog id="box" aria-label="Change username"><form class="stack" id="form"><h2>Change username</h2>
@@ -35,7 +35,11 @@ show(me.username);
 $("out").addEventListener("click", () => busy($("out"), logout));
 if (me.role_name !== "Admin") {
   $("edit").hidden = $("scan").hidden = false;
-  api("/users/" + me.user_id).then(u => { show(u.username); $("email").textContent = u.email_id; $("mail").hidden = false; }, e => toast(e.message, true));
+  api("/users/" + me.user_id).then(u => { show(u.username); $("email").textContent = u.email_id; $("mail").hidden = false; $("scanned").textContent = scanText(u.last_scan); }, e => toast(e.message, true));
+}
+function scanText(time) {
+  if (!time) return "No face scan yet";
+  return "Last scan: " + new Date(time).toLocaleString([], { day: "numeric", month: "long", year: "numeric", hour: "numeric", minute: "2-digit" });
 }
 $("edit").addEventListener("click", () => { $("form").reset(); $("box").showModal(); });
 $("cancel").addEventListener("click", () => $("box").close());
