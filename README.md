@@ -2,6 +2,57 @@
 
 SnapCircle is a FastAPI backend for sharing event photos. Each user registers with a live face capture. When an organizer uploads event photos, the backend finds every face in them and matches each face to a registered member. Each member can then list and download only the photos they appear in.
 
+## Demo
+
+An organizer uploads four photos, and each member sees only the photos they are in (with voice and subtitles):
+
+https://github.com/user-attachments/assets/c9ec9734-8606-4152-84a5-07350b7fd786
+
+<details>
+<summary>Seven more short videos</summary>
+
+**Register with a face scan**
+
+https://github.com/user-attachments/assets/9fec87c5-b89f-4c04-8c66-cd9519762097
+
+**Log in with a password and an email code**
+
+https://github.com/user-attachments/assets/f51a9a90-6713-4146-bb8c-8791e39db582
+
+**Create an event**
+
+https://github.com/user-attachments/assets/37fbc5fb-6280-4475-90b0-f33ca6c2edfa
+
+**Join an event with its code**
+
+https://github.com/user-attachments/assets/7059dfa7-acb5-446a-96c6-c4f1ee4233ff
+
+**Join late and still get the earlier photos**
+
+https://github.com/user-attachments/assets/22f18608-765e-4e7e-8673-c2c67df7d822
+
+**Manage the people of an event**
+
+https://github.com/user-attachments/assets/da26cee4-3599-4418-807b-b3ebaaeb76d7
+
+**The app on a phone screen**
+
+https://github.com/user-attachments/assets/c7a9548b-a45c-456c-b8b0-f869cca9e29f
+
+</details>
+
+Recorded on the real app with a temporary database. The members are invented, the camera shows a photo of a model instead of a live person, emails go to a local test mailbox, and waiting times are cut (about 197 seconds in the face scan video and 93 in the upload video).
+
+## Screenshots
+
+| **Start page**<br><img src="docs/images/home.jpg" alt="SnapCircle start page" width="400"> | **Face scan**<br><img src="docs/images/face_scan.jpg" alt="Live face scan with a progress ring" width="400"> |
+|---|---|
+| **Create an event**<br><img src="docs/images/create_event.jpg" alt="Form for a new event with a preview" width="400"> | **Finding faces after an upload**<br><img src="docs/images/finding_faces.jpg" alt="Upload progress: 1 of 4 photos checked" width="400"> |
+| **A member sees only their own photos**<br><img src="docs/images/your_photos.jpg" alt="Event page with the three photos of one member" width="400"> | **Joined late, photos already there**<br><img src="docs/images/joined_late.jpg" alt="Photos uploaded before this member joined" width="400"> |
+| **The organizer manages people**<br><img src="docs/images/people.jpg" alt="Menu to make a member a co-organizer or remove them" width="400"> | **On a phone**<br><img src="docs/images/phone.jpg" alt="My photos page on a phone" width="200"> |
+
+The names and emails are invented. The people in the pictures are models from free [Pexels](https://www.pexels.com/license/) photos.
+
 ## Status
 
 - Runs end to end with Docker Compose on one computer: face capture from a webcam, registration, OTP login, events, photo matching, download and logout were all tested on the real stack.
