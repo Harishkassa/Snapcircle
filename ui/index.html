@@ -5,26 +5,30 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Find your event photos – SnapCircle</title>
 <link rel="icon" href="data:,">
-<link rel="stylesheet" href="/ui/css/style.css">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600;700;800&display=swap">
+<link rel="stylesheet" href="/ui/css/style.css?v=2">
 </head>
 <body>
-<main class="narrow">
-<h1>SnapCircle</h1>
-<p>Find the event photos you are in, without scrolling through everyone else's.</p>
-<div class="card">
-  <ol>
-    <li>Scan your face once when you register.</li>
-    <li>Join an event with the code from its organizer.</li>
-    <li>When photos are uploaded, the ones with your face appear in your gallery.</li>
-  </ol>
-  <div class="row">
-    <a class="btn" href="/users/face-capture">Register</a>
-    <a class="btn plain" href="/users/login">Log in</a>
-  </div>
+<header class="top" style="border:0"><div class="between"><a class="brand" href="/"><svg width="28" height="28" viewBox="0 0 28 28" aria-hidden="true"><circle cx="14" cy="14" r="11.5" fill="none" stroke="#c81458" stroke-width="4" stroke-dasharray="58 14"/><circle cx="14" cy="14" r="4.5" fill="currentColor"/></svg>SnapCircle</a><div class="row"><a class="btn text plain low" style="border:0" href="/users/login">Log in</a><a class="btn low" href="/users/face-capture">Create account</a></div></div></header>
+<section class="hero">
+<div><h1>Find yourself in every event photo</h1>
+<p class="big">Scan your face once. Join an event with its code. The photos you're in come to you.</p>
+<a class="btn dark" href="/users/face-capture">Create account</a></div>
+<div class="pic"><img src="/ui/img/hero.svg" alt="Wedding guests, with one face circled">
+<svg viewBox="0 0 1560 900" preserveAspectRatio="xMaxYMid slice" aria-hidden="true"><path fill-rule="evenodd" d="M0 0H1560V900H0Z M1290 440a130 130 0 1 0 260 0a130 130 0 1 0 -260 0Z" fill="#2a0412" fill-opacity=".62"/><circle cx="1420" cy="440" r="130" fill="none" stroke="#fff" stroke-width="12"/><rect x="1350" y="592" width="140" height="58" rx="29" fill="#fff"/><text x="1420" y="632" text-anchor="middle" font-size="32" font-weight="700" fill="#17131a">You</text></svg></div>
+</section>
+<main>
+<h2 style="font-size:32px">Three steps, then the photos find you</h2>
+<div class="three">
+<div><img src="/ui/img/camera.svg" alt="A person looking at the camera"><h3>Scan your face</h3><p class="mute">You do this once, when you create your account.</p></div>
+<div><img src="/ui/img/fest.svg" alt="Friends at a college fest"><h3>Join with a code</h3><p class="mute">The organizer shares it with everyone at the event.</p></div>
+<div><img src="/ui/img/lawn2.svg" alt="Three friends under string lights"><h3>Open your photos</h3><p class="mute">Other members only see the photos they are in.</p></div>
 </div>
 </main>
+<section class="band"><div class="row between"><div><h2>Organizing the event?</h2><p>Create it, share the code and upload the photos.</p></div><a class="btn plain" href="/users/face-capture">Create account</a></div></section>
 <script type="module">
-import { session, home } from "/ui/js/api.js";
+import { session, home } from "/ui/js/api.js?v=2";
 if (session.user) location.replace(home());
 </script>
 </body>

@@ -5,30 +5,50 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Create event – SnapCircle</title>
 <link rel="icon" href="data:,">
-<link rel="stylesheet" href="/ui/css/style.css">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600;700;800&display=swap">
+<link rel="stylesheet" href="/ui/css/style.css?v=2">
 </head>
 <body>
-<main class="narrow">
+<main class="sides">
+<form class="stack" id="form" style="flex:1.3 1 420px">
 <h1>Create an event</h1>
-<form class="card" id="form">
-  <label>Event name <span class="mute small">letters and spaces, up to 30</span>
-    <input name="event_name" required maxlength="30" pattern="[A-Za-z ]*[A-Za-z][A-Za-z ]*"></label>
-  <label>Location <span class="mute small">letters and spaces</span>
-    <input name="location" required maxlength="100" pattern="[A-Za-z ]*[A-Za-z][A-Za-z ]*"></label>
-  <label>Date and time <input name="date" type="datetime-local" required></label>
-  <label>Description <span class="mute small">5 to 500 characters</span>
-    <textarea name="description" required minlength="5" maxlength="500"></textarea></label>
-  <label>Group photo <span class="mute small">JPEG or PNG, up to 5 MB</span>
-    <input name="uploaded_file" id="photo" type="file" accept="image/jpeg,image/png" required></label>
-  <div id="preview"></div>
-  <button class="wide">Create event</button>
+<div><label for="name">Event name</label><input name="event_name" id="name" required maxlength="30" pattern="[A-Za-z ]*[A-Za-z][A-Za-z ]*" title="Letters and spaces only"><span class="hint">Letters and spaces, up to 30</span></div>
+<div class="pair"><div><label for="place">Place</label><input name="location" id="place" required maxlength="100" pattern="[A-Za-z ]*[A-Za-z][A-Za-z ]*" title="Letters and spaces only"><span class="hint">Letters and spaces</span></div>
+<div><label for="date">Date and time</label><input name="date" id="date" type="datetime-local" required></div></div>
+<div><label for="about">Description</label><textarea name="description" id="about" required minlength="5" maxlength="500"></textarea><span class="hint">5 to 500 characters</span></div>
+<div><label for="photo">Cover photo</label>
+<div class="drop" style="margin-top:6px"><div><strong id="file">No photo chosen yet</strong><p class="small mute">JPEG or PNG, up to 5 MB</p></div>
+<label class="btn plain low"><span id="pick">Choose photo</span><input class="sr" name="uploaded_file" id="photo" type="file" accept="image/jpeg,image/png" required></label></div>
+<p class="problem" id="problem" role="alert" hidden></p></div>
+<div class="row"><button type="submit">Create event</button><a class="btn plain" href="/events/joined">Cancel</a></div>
 </form>
+<div style="flex:1 1 300px"><p class="mute" style="font-weight:600;margin-bottom:12px">What members will see</p>
+<div class="band" style="border-radius:20px;overflow:hidden"><div class="cover" id="preview" style="padding:0;border-radius:0;background:#7a1a3a"></div><div style="padding:22px 24px 26px"><h2 id="see-name">Event name</h2><p id="see-when">Date and place</p></div></div>
+<p class="mute" style="margin-top:14px">You get the invite code as soon as the event is created.</p></div>
 </main>
 <script type="module">
-import { $, api, goWith, onSubmit, previews, start } from "/ui/js/api.js";
+import { $, api, day, el, goWith, onSubmit, photoProblem, start } from "/ui/js/api.js?v=2";
 
 await start({ role: "User" });
-previews($("photo"), $("preview"), "preview");
+
+$("form").addEventListener("input", () => {
+  $("see-name").textContent = $("name").value.trim() || "Event name";
+  $("see-when").textContent = [$("date").value && day($("date").value), $("place").value.trim()].filter(Boolean).join(", ") || "Date and place";
+});
+$("photo").addEventListener("change", () => {
+  const file = $("photo").files[0];
+  const problem = file ? photoProblem(file) : "";
+  if (problem) $("photo").value = "";
+  $("problem").hidden = !problem;
+  $("problem").textContent = problem;
+  const ok = file && !problem;
+  $("file").textContent = ok ? file.name : "No photo chosen yet";
+  $("pick").textContent = ok ? "Change" : "Choose photo";
+  const old = $("preview").querySelector("img");
+  if (old) URL.revokeObjectURL(old.src);
+  $("preview").replaceChildren(...(ok ? [el("img", { src: URL.createObjectURL(file), alt: "" })] : []));
+});
 onSubmit($("form"), async () => {
   const event = await api("/events/", { method: "POST", form: new FormData($("form")) });
   goWith("Event created. Share its code to invite people.", "/events/" + event.event_id);

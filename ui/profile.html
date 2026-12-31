@@ -5,47 +5,52 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Profile – SnapCircle</title>
 <link rel="icon" href="data:,">
-<link rel="stylesheet" href="/ui/css/style.css">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600;700;800&display=swap">
+<link rel="stylesheet" href="/ui/css/style.css?v=2">
 </head>
 <body>
-<main class="narrow">
-<h1>Profile</h1>
-<section class="card">
-  <p><strong id="name"></strong><br><span id="email" class="mute"></span></p>
-  <button class="plain" id="out">Log out</button>
-</section>
-<div id="own" hidden>
-  <form class="card" id="form">
-    <h2>Change username</h2>
-    <label>New username <span class="mute small">8 to 15 letters, numbers or _</span>
-      <input id="username" required minlength="8" maxlength="15" pattern="[a-zA-Z0-9_]+" autocomplete="off"></label>
-    <button>Save username</button>
-  </form>
-  <section class="card">
-    <h2>Face photo</h2>
-    <p>Scan your face again if photos of you are being missed.</p>
-    <a class="btn plain" href="/users/face-capture?mode=update">Update face photo</a>
-  </section>
+<main style="max-width:860px">
+<div class="row" style="gap:18px;margin-bottom:28px"><span id="picture"></span><h1 id="name"></h1></div>
+<div class="facts">
+<div><span>Username</span><strong id="shown"></strong><button class="plain low" id="edit" hidden>Change</button></div>
+<div id="mail" hidden><span>Email</span><strong id="email"></strong></div>
+<div id="scan" hidden><span>Face scan</span><strong style="font-weight:400">Scan again if photos of you are being missed.</strong><a class="btn plain low" href="/users/face-capture?mode=update">Scan again</a></div>
+<div><button class="plain" id="out">Log out</button></div>
 </div>
+<dialog id="box" aria-label="Change username"><form class="stack" id="form"><h2>Change username</h2>
+<div><label for="username">New username</label><input id="username" required minlength="8" maxlength="15" pattern="[a-zA-Z0-9_]+" autocomplete="off"><span class="hint">8 to 15 letters, numbers or _</span></div>
+<div class="row"><button type="submit">Save</button><button class="plain" type="button" id="cancel">Cancel</button></div></form></dialog>
 </main>
 <script type="module">
-import { $, api, busy, logout, onSubmit, session, start, toast } from "/ui/js/api.js";
+import { $, api, avatar, busy, logout, onSubmit, session, start, toast } from "/ui/js/api.js?v=2";
 
 const me = await start();
-$("name").textContent = me.username;
-$("out").addEventListener("click", () => busy($("out"), logout));
-if (me.role_name === "Admin") $("email").textContent = "Administrator";
-else {
-  $("own").hidden = false;
-  api("/users/" + me.user_id).then(u => { $("name").textContent = u.username; $("email").textContent = u.email_id; }, e => toast(e.message, true));
+function show(name) {
+  $("name").textContent = $("shown").textContent = name;
+  $("picture").replaceChildren(avatar(name));
+  $("whoami").replaceWith(avatar(name, "a", { href: "/users/profile", id: "whoami", ariaLabel: "Your profile" }));
 }
+show(me.username);
+$("out").addEventListener("click", () => busy($("out"), logout));
+if (me.role_name !== "Admin") {
+  $("edit").hidden = $("scan").hidden = false;
+  api("/users/" + me.user_id).then(u => { show(u.username); $("email").textContent = u.email_id; $("mail").hidden = false; }, e => toast(e.message, true));
+}
+$("edit").addEventListener("click", () => { $("form").reset(); $("box").showModal(); });
+$("cancel").addEventListener("click", () => $("box").close());
 onSubmit($("form"), async () => {
   const name = $("username").value;
-  await api(`/users/${me.user_id}?new_username=${encodeURIComponent(name)}`, { method: "PUT" });
+  try {
+    await api(`/users/${me.user_id}?new_username=${encodeURIComponent(name)}`, { method: "PUT" });
+  } catch (e) {
+    $("box").close();   // the message would stay hidden behind the dialog
+    throw e;
+  }
   session.rename(name);
-  $("name").textContent = $("whoami").textContent = name;
-  $("form").reset();
-  toast("Username changed.");
+  show(name);
+  $("box").close();
+  toast("Username changed");
 });
 </script>
 </body>

@@ -5,157 +5,306 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Event – SnapCircle</title>
 <link rel="icon" href="data:,">
-<link rel="stylesheet" href="/ui/css/style.css">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600;700;800&display=swap">
+<link rel="stylesheet" href="/ui/css/style.css?v=2">
 </head>
 <body>
-<main>
-<p id="state" role="status" class="mute">Loading the event…</p>
+<div id="loading"><div class="banner"><div><h1>&nbsp;</h1></div><div class="cover sk"></div></div></div>
+<main id="failed" hidden><h1>This event can't be opened</h1><p class="mute big" id="why" role="alert" style="margin:12px 0 24px"></p><a class="btn" href="/events/joined">Back to your events</a></main>
 <div id="page" hidden>
-  <h1 id="name"></h1>
-  <p class="mute" id="when"></p>
-  <div class="two" id="tools" hidden>
-    <div>
-      <section class="card">
-        <h2>Invite people</h2>
-        <p>Anyone with this code can join.</p>
-        <div class="row"><code id="code" style="font-size:20px"></code><button class="plain" id="copy">Copy code</button></div>
-      </section>
-      <form class="card" id="upload">
-        <h2>Upload photos</h2>
-        <label>Photos <span class="mute small">JPEG or PNG, up to 5 MB each</span>
-          <input name="uploaded_photo_file" id="files" type="file" accept="image/jpeg,image/png" multiple required></label>
-        <div class="thumbs" id="thumbs"></div>
-        <button>Upload</button>
-      </form>
-    </div>
-    <section class="card">
-      <h2>Participants</h2>
-      <ul class="list" id="people"></ul>
-      <button class="plain" id="more" hidden>Show more</button>
-    </section>
-  </div>
-  <h2>Photos you are in</h2>
-  <p class="note" id="working" role="status" hidden></p>
-  <p class="mute" id="none" hidden></p>
-  <div class="grid" id="grid"></div>
+<section class="banner">
+<div><div><p class="role" id="role"></p><h1 id="name"></h1><p class="when" id="when"></p></div>
+<div class="invite" id="invite" hidden><div><span class="small mute">Invite code</span><strong id="code"></strong></div><button class="dark low" id="copy">Copy</button></div></div>
+<div class="cover" id="cover"></div>
+</section>
+<main style="padding-top:0">
+<div class="tabs" id="tabs" role="tablist" hidden>
+<button role="tab" id="tab-photos" aria-controls="photos" aria-selected="true">Photos</button>
+<button role="tab" id="tab-people" aria-controls="peoplebox" aria-selected="false">People <span id="total"></span></button></div>
+
+<section id="photos" style="padding-top:4px">
+<div class="work" id="work" hidden>
+<div class="drop" id="drop">
+<svg width="44" height="44" viewBox="0 0 44 44" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="9" width="36" height="28" rx="6"/><path d="M22 29V18M17 22.5l5-5 5 5"/></svg>
+<div><h2>Add photos to this event</h2><p class="mute">Drop them here or choose files. JPEG or PNG, up to 5 MB each.</p></div>
+<label class="btn">Choose photos<input class="sr" id="files" type="file" accept="image/jpeg,image/png" multiple></label>
 </div>
+<div class="job" id="job" hidden>
+<div class="row between"><div role="status"><h2 id="job-title"></h2><p class="mute" id="job-text"></p></div>
+<div class="row" id="job-buttons"><button class="plain" id="cancel">Cancel</button><button id="send"></button></div>
+<strong class="pct" id="pct" hidden></strong><button class="plain low" id="dismiss" hidden>Close</button></div>
+<div class="bar" id="bar" role="progressbar" aria-label="Progress" aria-valuemin="0" aria-valuemax="100" hidden><i></i></div>
+<div class="thumbs" id="thumbs"></div>
+</div>
+<div id="problems" role="alert"></div>
+</div>
+<div class="row between" style="margin:28px 0 18px"><h2>Photos you're in</h2><span class="mute" id="count"></span></div>
+<div class="grid" id="grid"></div>
+<div class="empty" id="none" hidden><svg viewBox="0 0 72 72" aria-hidden="true"><circle cx="36" cy="36" r="31" fill="none" stroke="#f2a71b" stroke-width="7" stroke-dasharray="150 45"/><circle cx="36" cy="36" r="11" fill="#f2a71b"/></svg><div><h3>No photos of you yet</h3><p class="mute">They appear here once a photo with you in it is uploaded.</p></div></div>
+<p class="mute" id="missing" style="margin-top:18px" hidden></p>
+</section>
+
+<section id="peoplebox" hidden>
+<p class="mute" id="people-note"></p>
+<ul class="people" id="people"></ul>
+<button class="plain" id="more" hidden>Show more</button>
+</section>
 </main>
+</div>
 <script type="module">
-import { $, api, busy, clock, el, myPhotos, onSubmit, photoGrid, previews, start, toast } from "/ui/js/api.js";
+import { $, api, ask, avatar, busy, cover, el, icon, missingText, myPhotos, photoGrid, photoProblem, skeletons, start, store, toast, upload } from "/ui/js/api.js?v=2";
 
 const me = await start({ role: "User" });
 const id = location.pathname.split("/").pop();
 const PAGE = 25;
 let event, coOrganizers, people = 0;
+const isOwner = () => event.organizer_id === me.user_id;
 
-/* photos */
-const addPhotos = photoGrid($("grid"));
-async function loadPhotos() {
-  const count = addPhotos((await myPhotos()).filter(p => p.event_id === id));
-  $("none").hidden = count > 0;
-  $("none").textContent = "No photos with your face yet.";
-  return count;
+/* ---------- photos ---------- */
+
+let loaded = false;
+const grid = photoGrid($("grid"), () => {
+  const n = grid.count();
+  $("count").textContent = n ? `${n} ${n === 1 ? "photo" : "photos"}` : "";
+  $("none").hidden = !loaded || n > 0;
+  $("missing").hidden = !grid.missing;
+  $("missing").textContent = missingText(grid.missing);
+});
+async function loadPhotos(fresh = false) {
+  const photos = (await myPhotos()).filter(p => p.event_id === id).map(p => ({ ...p, event_name: event.event_name }));
+  loaded = true;
+  return grid.add(photos, fresh);
 }
 
-// The backend can't say when matching is finished, so the gallery is checked every 5 seconds for 2 minutes
-let polling;
-function watch() {
-  clearInterval(polling);
-  const end = Date.now() + 120000;
-  const before = $("grid").children.length;
-  const tick = async () => {
-    const left = Math.ceil((end - Date.now()) / 1000);
-    const count = await loadPhotos().catch(() => $("grid").children.length);
-    const found = count - before;
-    const news = found > 0 ? ` ${found} new with your face so far.` : "";
-    if (left > 0) $("working").textContent = `Processing faces…${news} Checking for ${clock(left)} more.`;
-    else {
-      clearInterval(polling);
-      $("working").textContent = `Stopped checking.${news} Large uploads can take longer: reload this page later.`;
+/* ---------- adding photos: choose, upload, then wait until the worker has checked them ---------- */
+
+const JOB = "job." + id;   // {before, total}: how many checked photos the event had, and how many were sent
+const STALL = 180000;      // no photo finished for this long: stop waiting
+const pause = ms => new Promise(done => setTimeout(done, ms));
+let chosen = [];
+
+function clearThumbs() {
+  $("thumbs").querySelectorAll("img").forEach(img => URL.revokeObjectURL(img.src));
+  $("thumbs").replaceChildren();
+}
+// percent: null = no bar yet
+function jobView(title, text, percent = null) {
+  $("drop").hidden = true;
+  $("job").hidden = false;
+  $("dismiss").hidden = true;
+  $("job-title").textContent = title;
+  $("job-text").textContent = text;
+  const moving = percent !== null;
+  $("job-buttons").hidden = moving;
+  $("pct").hidden = $("bar").hidden = !moving;
+  if (!moving) return;
+  $("pct").textContent = percent + "%";
+  $("bar").classList.toggle("wait", percent === 0);
+  $("bar").firstChild.style.width = percent ? percent + "%" : "";
+  $("bar").setAttribute("aria-valuenow", percent);
+}
+function jobClose() {
+  chosen = [];
+  clearThumbs();
+  $("job").hidden = true;
+  $("drop").hidden = false;
+}
+
+function choose(files) {
+  const problems = [];
+  chosen = [...files].filter(f => { const p = photoProblem(f); if (p) problems.push(p); return !p; });
+  $("files").value = "";
+  $("problems").replaceChildren(...problems.map(text => el("p", { className: "problem", textContent: text })));
+  if (!chosen.length) return;
+  clearThumbs();
+  $("thumbs").append(...chosen.map(f => el("img", { src: URL.createObjectURL(f), alt: f.name })));
+  showReady();
+}
+function showReady() {
+  const n = chosen.length, photos = n === 1 ? "photo" : "photos";
+  jobView(`${n} ${photos} ready`, "Check them, then upload.");
+  $("send").textContent = `Upload ${n} ${photos}`;
+}
+
+async function send() {
+  const n = chosen.length;
+  const title = n === 1 ? "Uploading 1 photo" : `Uploading ${n} photos`;
+  const text = "Keep this page open until the upload is done.";
+  $("problems").replaceChildren();
+  jobView(title, text, 0);
+  try {
+    const before = (await api("/events/" + id)).total_media;
+    const form = new FormData();
+    chosen.forEach(f => form.append("uploaded_photo_file", f));
+    await upload(`/events/${id}/photos`, form, part => jobView(title, text, Math.round(part * 100)));
+    const job = { before, total: n };
+    store.set(JOB, job);
+    await follow(job);
+  } catch (e) {
+    toast(e.message, true);
+    showReady();
+  }
+}
+
+// The event counts every photo the worker has finished, so the difference is the progress
+async function follow({ before, total }) {
+  const title = "Finding faces";
+  const text = done => `${done} of ${total} ${total === 1 ? "photo" : "photos"} checked. You can leave this page, it keeps going.`;
+  let done = -1, found = 0, last = Date.now();
+  while (done < total) {
+    if (done >= 0) await pause(3000);
+    try {
+      const now = Math.min(total, Math.max(0, (await api("/events/" + id)).total_media - before));
+      if (now > done) {
+        if (now > 0) found += await loadPhotos(true);
+        done = now;
+        last = Date.now();
+        jobView(title, text(done), Math.round(done / total * 100));
+      }
+    } catch { /* the connection may come back; the time limit below still counts */ }
+    if (done < total && Date.now() - last > STALL) {
+      store.drop(JOB);
+      jobView("This is taking longer than usual", `${Math.max(0, done)} of ${total} checked. Open this page again later to see the rest.`, Math.round(Math.max(0, done) / total * 100));
+      $("bar").classList.remove("wait");
+      $("pct").hidden = true;
+      $("dismiss").hidden = false;
+      return;
     }
-  };
-  $("working").hidden = false;
-  $("working").textContent = "Processing faces…";
-  polling = setInterval(tick, 5000);
+  }
+  store.drop(JOB);
+  jobClose();
+  toast(found ? `Done. ${found} new ${found === 1 ? "photo" : "photos"} of you` : "Done. No new photos of you this time.");
 }
 
-/* organizer tools */
-function person(row) {
-  const name = el("span", { textContent: "…" });
-  api("/users/" + row.user_id).then(u => { name.textContent = u.username; }, () => { name.textContent = "Unknown user"; });
-  const li = el("li", {}, name);
-  const tag = text => li.append(el("span", { className: "tag", textContent: text }));
-  const action = (text, method, path, message, after, cls = "plain") => {
-    const b = el("button", { className: cls, textContent: text });
-    b.addEventListener("click", () => {
-      if (cls === "danger" && !confirm(`Remove ${name.textContent} from this event?`)) return;
-      busy(b, async () => {
-        await api(`/events/${id}/${path}/${row.user_id}`, { method });
-        toast(message(name.textContent));
-        after();
-      });
+$("files").addEventListener("change", () => choose($("files").files));
+$("cancel").addEventListener("click", jobClose);
+$("dismiss").addEventListener("click", jobClose);
+$("send").addEventListener("click", send);
+// A photo dropped beside the box must not replace the page
+for (const type of ["dragover", "drop"]) addEventListener(type, e => e.preventDefault());
+$("drop").addEventListener("dragover", () => $("drop").classList.add("over"));
+$("drop").addEventListener("dragleave", e => { if (!$("drop").contains(e.relatedTarget)) $("drop").classList.remove("over"); });
+$("drop").addEventListener("drop", e => { $("drop").classList.remove("over"); choose(e.dataTransfer.files); });
+
+/* ---------- people ---------- */
+
+const closeMenus = () => {
+  document.querySelectorAll(".menu").forEach(m => m.remove());
+  document.querySelectorAll(".people [aria-expanded=true]").forEach(b => b.setAttribute("aria-expanded", false));
+};
+document.addEventListener("click", closeMenus);
+document.addEventListener("keydown", e => { if (e.key === "Escape") closeMenus(); });
+
+function showTotal() { $("total").textContent = people + ($("more").hidden ? "" : "+"); }
+
+function person(row, username) {
+  const own = row.user_id === me.user_id;
+  const co = coOrganizers.has(row.user_id);
+  const role = row.user_id === event.organizer_id ? "Organizer" : co ? "Co-organizer" : "Member";
+  const li = el("li", {}, avatar(username), el("div", {}, el("strong", { textContent: username }),
+    el("div", { className: "small mute", textContent: own ? role + ", you" : role })));
+
+  // The same rules as the backend's
+  const actions = [];
+  const change = (method, path, message, after) => async () => {
+    try {
+      await api(`/events/${id}/${path}/${row.user_id}`, { method });
+      toast(message);
+      after();
+    } catch (e) { toast(e.message, true); }
+  };
+  const redraw = () => li.replaceWith(person(row, username));
+  if (role === "Member" && isOwner()) {
+    actions.push(["Make co-organizer", change("POST", "participants", `${username} is now a co-organizer`, () => { coOrganizers.add(row.user_id); redraw(); })]);
+  }
+  if (co && isOwner()) {
+    actions.push(["Remove as co-organizer", change("DELETE", "co-organizers", `${username} is a member again`, () => { coOrganizers.delete(row.user_id); redraw(); })]);
+  }
+  if (role === "Member") {
+    const remove = change("DELETE", "participants", `${username} was removed`, () => { li.remove(); people--; showTotal(); });
+    actions.push(["Remove from event", async () => {
+      if (await ask(`Remove ${username}?`, "They will no longer see this event or its photos.", "Remove")) remove();
+    }, "out"]);
+  }
+  if (actions.length) {
+    const more = el("button", { className: "icon", ariaLabel: `Options for ${username}` }, icon.more());
+    more.setAttribute("aria-expanded", false);
+    more.addEventListener("click", e => {
+      e.stopPropagation();
+      const open = more.getAttribute("aria-expanded") === "true";
+      closeMenus();
+      if (open) return;
+      more.setAttribute("aria-expanded", true);
+      li.append(el("div", { className: "menu" }, ...actions.map(([text, run, className = ""]) => {
+        const item = el("button", { className, textContent: text });
+        item.addEventListener("click", run);
+        return item;
+      })));
     });
-    li.append(b);
-  };
-  const redraw = () => li.replaceWith(person(row));
-
-  if (row.user_id === me.user_id) tag("You");
-  if (row.user_id === event.organizer_id) tag("Organizer");
-  else if (coOrganizers.has(row.user_id)) {
-    tag("Co-organizer");
-    if (me.user_id === event.organizer_id) {
-      action("Undo co-organizer", "DELETE", "co-organizers", n => `${n} is no longer a co-organizer.`, () => { coOrganizers.delete(row.user_id); redraw(); });
-    }
-  } else {
-    if (me.user_id === event.organizer_id) {
-      action("Make co-organizer", "POST", "participants", n => `${n} is now a co-organizer.`, () => { coOrganizers.add(row.user_id); redraw(); });
-    }
-    action("Remove", "DELETE", "participants", n => `${n} was removed.`, () => { li.remove(); people--; }, "danger");
+    li.append(more);
   }
   return li;
 }
 
 async function loadPeople() {
   const rows = await api(`/events/${id}/participants?skip=${people}&limit=${PAGE}`);
-  $("people").append(...rows.map(person));
+  const names = await Promise.all(rows.map(r => api("/users/" + r.user_id).then(u => u.username, () => "Unknown user")));
+  $("people").append(...rows.map((r, i) => person(r, names[i])));
   people += rows.length;
   $("more").hidden = rows.length < PAGE;
+  showTotal();
 }
+$("more").addEventListener("click", () => busy($("more"), loadPeople));
+
+/* ---------- page ---------- */
+
+function openTab(name) {
+  for (const [tab, box] of [["tab-photos", "photos"], ["tab-people", "peoplebox"]]) {
+    $(tab).setAttribute("aria-selected", tab === name);
+    $(box).hidden = tab !== name;
+  }
+}
+for (const tab of ["tab-photos", "tab-people"]) $(tab).addEventListener("click", () => openTab(tab));
+
+$("copy").addEventListener("click", async () => {
+  try { await navigator.clipboard.writeText(event.code); toast("Invite code copied"); }
+  catch { getSelection().selectAllChildren($("code")); toast("Press Ctrl+C to copy the selected code"); }
+});
 
 function showTools() {
-  $("tools").hidden = false;
+  $("invite").hidden = $("tabs").hidden = $("work").hidden = false;
   $("code").textContent = event.code;
+  $("people-note").textContent = isOwner() ? "Co-organizers can add photos and remove members. Only you can choose them."
+    : "You can remove members. Only the organizer can choose co-organizers.";
   loadPeople().catch(e => toast(e.message, true));
 }
 
-$("copy").addEventListener("click", async () => {
-  try { await navigator.clipboard.writeText(event.code); toast("Code copied."); }
-  catch { getSelection().selectAllChildren($("code")); toast("Press Ctrl+C to copy the selected code."); }
-});
-$("more").addEventListener("click", () => busy($("more"), loadPeople));
-previews($("files"), $("thumbs"));
-onSubmit($("upload"), async () => {
-  await api(`/events/${id}/photos`, { method: "POST", form: new FormData($("upload")) });
-  toast("Photos uploaded.");
-  $("upload").reset();
-  $("thumbs").replaceChildren();
-  watch();
-});
-
 try {
   event = await api("/events/" + encodeURIComponent(id));
+  coOrganizers = new Set(event.co_organizer_ids);
   document.title = event.event_name + " – SnapCircle";
   $("name").textContent = event.event_name;
-  $("when").textContent = `${event.location} · ${new Date(event.date).toLocaleString([], { dateStyle: "medium", timeStyle: "short" })}`;
-  $("state").hidden = true;
+  $("when").textContent = `${new Date(event.date).toLocaleString([], { weekday: "long", day: "numeric", month: "long", year: "numeric", hour: "numeric", minute: "2-digit" })}, ${event.location}`;
+  $("role").textContent = isOwner() ? "You're the organizer" : coOrganizers.has(me.user_id) ? "You're a co-organizer" : "You're a member";
+  cover($("cover"), id, "original");
+  $("loading").hidden = true;
   $("page").hidden = false;
-  coOrganizers = new Set(event.co_organizer_ids);
-  // Members see only their own photos; the backend checks every action as well
-  if (event.organizer_id === me.user_id || coOrganizers.has(me.user_id)) showTools();
-  await loadPhotos();
 } catch (e) {
-  if ($("page").hidden) $("state").textContent = e.message;
-  else { $("none").hidden = false; $("none").textContent = e.message; }
+  $("loading").hidden = true;
+  $("failed").hidden = false;
+  $("why").textContent = e.message;
+}
+if (event) {
+  // Members see only their own photos; the backend checks every action as well
+  const tools = isOwner() || coOrganizers.has(me.user_id);
+  if (tools) showTools();
+  const wait = skeletons(4);
+  $("grid").append(...wait);
+  await loadPhotos().catch(e => toast(e.message, true));
+  wait.forEach(w => w.remove());
+  const job = store.get(JOB);   // the page was left while photos were being checked
+  if (tools && job) follow(job);
 }
 </script>
 </body>

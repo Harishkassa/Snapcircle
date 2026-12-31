@@ -3,36 +3,37 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Register – SnapCircle</title>
+<title>Create account – SnapCircle</title>
 <link rel="icon" href="data:,">
-<link rel="stylesheet" href="/ui/css/style.css">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600;700;800&display=swap">
+<link rel="stylesheet" href="/ui/css/style.css?v=2">
 </head>
 <body>
-<main class="narrow">
-<h1>Create your account</h1>
-<p class="note" id="face" role="status"></p>
-<form class="card" id="form">
-  <label>Username <span class="mute small">8 to 15 letters, numbers or _</span>
-    <input name="username" required minlength="8" maxlength="15" pattern="[a-zA-Z0-9_]+" autocomplete="username"></label>
-  <label>Email <input name="email_id" type="email" required autocomplete="email"></label>
-  <label>Mobile number <span class="mute small">10 digits</span>
-    <input name="mobile_number" type="tel" inputmode="numeric" required pattern="[0-9]{10}" maxlength="10" autocomplete="tel-national"></label>
-  <label>Gender
-    <select name="gender" required><option value="">Choose</option><option>Male</option><option>Female</option><option>Other</option></select></label>
-  <label>Password <input name="password" id="password" type="password" required autocomplete="new-password"></label>
-  <ul class="rules" id="rules"></ul>
-  <button class="wide" id="send">Create account</button>
+<header class="top"><div class="between"><a class="brand" href="/"><svg width="28" height="28" viewBox="0 0 28 28" aria-hidden="true"><circle cx="14" cy="14" r="11.5" fill="none" stroke="#c81458" stroke-width="4" stroke-dasharray="58 14"/><circle cx="14" cy="14" r="4.5" fill="currentColor"/></svg>SnapCircle</a><ol class="steps" id="steps"><li class="ok"><span>1</span>Face scan</li><li class="on"><span>2</span>Your details</li></ol></div></header>
+<main class="sides">
+<div style="flex:1 1 260px"><h1>Tell us who you are</h1><p class="mute big" style="margin:12px 0 24px">Other members see only your username.</p>
+<p class="saved" id="face" role="status"></p></div>
+<form class="stack" id="form" style="flex:2 1 440px">
+<div class="pair">
+<div><label for="username">Username</label><input name="username" id="username" required minlength="8" maxlength="15" pattern="[a-zA-Z0-9_]+" autocomplete="username"><span class="hint">8 to 15 letters, numbers or _</span></div>
+<div><label for="mobile">Mobile number</label><input name="mobile_number" id="mobile" type="tel" inputmode="numeric" required pattern="[0-9]{10}" maxlength="10" autocomplete="tel-national"><span class="hint">10 digits, for SMS codes</span></div>
+<div><label for="email">Email</label><input name="email_id" id="email" type="email" required autocomplete="email" placeholder="you@example.com"></div>
+<fieldset><legend>Gender</legend><div class="picks">
+<label><input type="radio" name="gender" value="Female" required>Female</label><label><input type="radio" name="gender" value="Male">Male</label><label><input type="radio" name="gender" value="Other">Other</label></div></fieldset>
+</div>
+<div><div class="secret"><label for="password">Password</label><input id="password" name="password" type="password" required autocomplete="new-password"><button type="button" class="text" id="show" aria-pressed="false">Show</button></div><ul class="rules" id="rules"></ul></div>
+<div class="row"><button type="submit" id="send">Create account</button><a class="btn plain" style="border:0" href="/users/login">I already have an account</a></div>
 </form>
-<p>Already registered? <a href="/users/login">Log in</a></p>
 </main>
 <script type="module">
-import { $, api, clock, countdown, el, goWith, onSubmit, passwordRules, store } from "/ui/js/api.js";
+import { $, api, clock, countdown, el, goWith, onSubmit, passwordRules, store } from "/ui/js/api.js?v=2";
 
 const form = $("form");
 const again = text => {
   store.drop("face");
   $("send").disabled = true;
-  $("face").replaceChildren(text + " ", el("a", { href: "/users/face-capture", textContent: "Scan your face" }));
+  $("face").replaceChildren(el("span", {}, text + " ", el("a", { href: "/users/face-capture", textContent: "Scan your face" })));
 };
 
 // Everything except the password survives a second face scan
@@ -44,10 +45,18 @@ form.addEventListener("input", () => {
 });
 passwordRules($("password"), $("rules"));
 
+$("show").addEventListener("click", () => {
+  const hidden = $("password").type === "password";
+  $("password").type = hidden ? "text" : "password";
+  $("show").textContent = hidden ? "Hide" : "Show";
+  $("show").setAttribute("aria-pressed", hidden);
+});
+
 const face = store.get("face");
 if (!face) again("You need a face scan first.");
 else countdown(face.until, left => {
-  if (left) $("face").textContent = `Face scan done. Finish within ${clock(left)}.`;
+  // The time is shown only when it is running out
+  if (left) $("face").replaceChildren(el("span", { className: "tick" }), el("strong", { textContent: left > 120 ? "Face scan saved" : `Face scan saved. Finish within ${clock(left)}.` }));
   else again("Your face scan has expired.");
 });
 
