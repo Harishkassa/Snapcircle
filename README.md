@@ -5,7 +5,7 @@ SnapCircle is a FastAPI backend for sharing event photos. Each user registers wi
 ## Status
 
 - Runs end to end with Docker Compose on one computer: face capture from a webcam, registration, OTP login, events, photo matching, download and logout were all tested on the real stack.
-- 109 automated tests, run against a real PostgreSQL database.
+- 114 automated tests, run against a real PostgreSQL database.
 - Face matching was measured on 40 people: 118 of 120 right matches, no wrong ones.
 - Not deployed to a server yet. HTTPS and a server setup are the next steps.
 
@@ -121,7 +121,7 @@ All routes are under `/api/v1`. The running app lists every route with its body 
 | Auth | `/users/auth/login/email-otp`, `/users/auth/login/mobile-otp`, `/users/auth/verify-otp`, `/users/auth/refresh`, `/users/auth/resend-otp/*`, `/users/logout`, `/users/forgot-password`, `/users/reset-password` |
 | Events | create, get, update, delete, join by code, joined events |
 | Members | list participants, add/remove co-organizer, remove participant, organizer step-down |
-| Photos | upload event photos (organizer or co-organizer), download one photo or its thumbnail (organizer, co-organizer, or a member who is in it) |
+| Photos | upload event photos (organizer or co-organizer), download one photo or its thumbnail (organizer, co-organizer, or a member who is in it), the event's group photo (members) |
 
 ## Security notes
 

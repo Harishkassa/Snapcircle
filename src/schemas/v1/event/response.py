@@ -21,6 +21,7 @@ class EventResponse(EventBase):
 # One event, opened by a member: also says who the co-organizers are
 class EventDetailResponse(EventResponse):
     co_organizer_ids: list[UUID] = []
+    total_media: int = 0  # Photos the worker has finished; the UI shows upload progress from it
 
 # Response schema for event photos
 class EventPhotosResponse(EventPhotosBase):
@@ -35,8 +36,11 @@ class EventPhotosResponse(EventPhotosBase):
 
 # Joined Events Response Schema
 class JoinedEventsResponse(BaseModel):
+    event_id: UUID
     organizer_id: Optional[UUID] = None  # empty only on old events whose organizer left without handing over
     event_name: str
+    location: str
+    date: datetime
     code : str
 
     model_config = ConfigDict(from_attributes=True)

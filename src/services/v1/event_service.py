@@ -30,6 +30,7 @@ logger = logging.getLogger(__name__)
 # Uploaded files are saved under server-generated names only. The client's filename is never used
 # in a path, which prevents path traversal (e.g. "../../x.jpg") and odd extensions (e.g. ".exe").
 ALBUM_DIR = "static/albums"
+GROUP_PHOTO_DIR = "group_photo"
 _IMAGE_EXTENSIONS = {"image/jpeg": ".jpg", "image/png": ".png"}
 
 def _image_extension(content_type: Optional[str], data: bytes = b"") -> str:
@@ -54,7 +55,7 @@ class EventService:
         
     async def create_event(self, event_create_data, uploaded_group_photo, organizer_id: UUID) -> Event:
 
-        self.upload_dir = "group_photo"
+        self.upload_dir = GROUP_PHOTO_DIR
         if not os.path.exists(self.upload_dir):
             os.makedirs(self.upload_dir)
 
@@ -366,6 +367,23 @@ class EventService:
         file_path = os.path.join(ALBUM_DIR, photo.photo_url.replace("\\", "/").rsplit("/", 1)[-1])
         if not os.path.isfile(file_path):
             logger.error(f"File of event photo {event_photo_id} is missing on disk")
+            raise EventPhotoNotFoundException()
+        return await self._get_thumbnail_file(file_path) if thumbnail else file_path
+
+    # Returns the file path of the event's group photo; every member may see it
+    async def get_group_photo_file(self, event_id: UUID, user_id: UUID, thumbnail: bool = False) -> str:
+
+        event = await self.event_repo.get_event_by_id(event_id)   # 404 if missing
+        if not await self.is_event_member(event_id=event_id, user_id=user_id):
+            raise UserUnauthorizedException("Only event members can view photos")
+
+        if event.group_photo is None:
+            raise EventPhotoNotFoundException()
+
+        # Only the file name is taken from the stored path, so the result always stays inside GROUP_PHOTO_DIR
+        file_path = os.path.join(GROUP_PHOTO_DIR, event.group_photo.photo_url.replace("\\", "/").rsplit("/", 1)[-1])
+        if not os.path.isfile(file_path):
+            logger.error(f"Group photo file of event {event_id} is missing on disk")
             raise EventPhotoNotFoundException()
         return await self._get_thumbnail_file(file_path) if thumbnail else file_path
 
