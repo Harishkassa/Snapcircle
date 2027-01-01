@@ -109,12 +109,13 @@ services:
   cache:
     image: redis:8.10.1-alpine
     container_name: fastapi_redis
+    restart: always
     ports:
     - "127.0.0.1:${REDIS_PORT}:6379"   # this computer only
     environment:
       REDIS_PASSWORD: ${REDIS_PASSWORD}
     volumes:
-      - redis_data:/var/lib/redis/data
+      - redis_data:/data   # where the image keeps its data
     deploy:
       resources:
         limits:
