@@ -225,10 +225,20 @@ export const day = date => new Date(date).toLocaleDateString([], { day: "numeric
 
 /* ---------- page start ---------- */
 
-export async function logout() {
-  await api("/users/logout", { method: "POST" });
+// Every tab keeps its own access token, so the other open tabs must be told about a logout
+const tabs = new BroadcastChannel("snap-logout");
+
+function leave() {
   session.clear();
   location.replace("/users/login");
+}
+
+tabs.onmessage = () => { if (me) leave(); };   // tabs without a login, such as Register, stay where they are
+
+export async function logout() {
+  await api("/users/logout", { method: "POST" });
+  tabs.postMessage("logout");
+  leave();
 }
 
 // For pages that need a login: restores the session from the cookie if needed and draws the header

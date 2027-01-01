@@ -29,7 +29,7 @@
 <div class="pic"><img src="/ui/img/beach.svg" alt="Four friends on a beach at sunset" style="object-position:60% 50%"></div>
 </main>
 <script type="module">
-import { $, api, home, onSubmit, session, store } from "/ui/js/api.js?v=2";
+import { $, api, home, onSubmit, session, store } from "/ui/js/api.js?v=3";
 
 if (session.user) location.replace(home());
 $("email").value = store.get("email") || "";
